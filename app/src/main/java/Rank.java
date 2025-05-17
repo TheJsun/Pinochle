@@ -4,7 +4,9 @@ public enum Rank {
     KING(3, 4, 13),
     QUEEN(2, 3, 12),
     JACK(1, 2, 11),
-    TEN(4, 10, 10), NINE(0, 0, 9);
+    TEN(4, 10, 10),
+
+    NINE(0, 0, 9);
 
     private int rankCardValue = 1;
     private int scoreValue = 0;
