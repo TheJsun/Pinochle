@@ -16,6 +16,8 @@ public class Pinochle extends CardGame {
             Suit.DIAMONDS.getSuitShortHand(), "sprites/bigdiamond.gif",
             Suit.HEARTS.getSuitShortHand(), "sprites/bigheart.gif"));
     private String trumpSuit = null;
+    private MeldFactory meldFactory;
+    private MeldChecker meldChecker;
 
     static public final int seed = 30008;
     static final Random random = new Random(seed);
@@ -148,78 +150,7 @@ public class Pinochle extends CardGame {
         Arrays.fill(scores, 0);
     }
 
-    private List<String> getTenToAceCards() {
-        return Arrays.asList(
-                Rank.ACE.getRankCardValue() + trumpSuit,
-                Rank.JACK.getRankCardValue() + trumpSuit,
-                Rank.QUEEN.getRankCardValue() + trumpSuit,
-                Rank.KING.getRankCardValue() + trumpSuit,
-                Rank.TEN.getRankCardValue() + trumpSuit);
-    }
 
-    private List<String> checkTenToAceRun(List<Card> list) {
-        List<String> cardsToCheck = getTenToAceCards();
-        if (checkCardInList(list, cardsToCheck)) {
-            return cardsToCheck;
-        }
-        return null;
-    }
-
-    private List<String> checkAceRunExtraKing(List<Card> list) {
-        List<String> cardsToCheck = new ArrayList<>(getTenToAceCards());
-        cardsToCheck.add(Rank.KING.getRankCardValue() + trumpSuit);
-        if (checkCardInList(list, cardsToCheck)) {
-            return cardsToCheck;
-        }
-        return null;
-    }
-
-    private List<String> checkAceRunExtraQueen(List<Card> list) {
-        List<String> cardsToCheck = new ArrayList<>(getTenToAceCards());
-        cardsToCheck.add(Rank.QUEEN.getRankCardValue() + trumpSuit);
-
-        if (checkCardInList(list, cardsToCheck)) {
-            return cardsToCheck;
-        }
-        return null;
-    }
-
-    private List<String> checkRoyalMarriage(List<Card> list) {
-        List<String> cardsToCheck = Arrays.asList(
-                Rank.QUEEN.getRankCardValue() + trumpSuit,
-                Rank.KING.getRankCardValue() + trumpSuit);
-        if (checkCardInList(list, cardsToCheck)) {
-            return cardsToCheck;
-        }
-        return null;
-    }
-
-    private int calculateMeldingScore(List<Card> list) {
-        int score = 0;
-        List<String> cardsToRemove = checkAceRunExtraKing(list);
-        if (cardsToRemove != null) {
-            score += 190;
-            list = removeCardFromList(list, cardsToRemove);
-        }
-        cardsToRemove = checkAceRunExtraQueen(list);
-        if (cardsToRemove != null) {
-            score += 190;
-            list = removeCardFromList(list, cardsToRemove);
-        }
-
-        cardsToRemove = checkTenToAceRun(list);
-        if (cardsToRemove != null) {
-            score += 150;
-            list = removeCardFromList(list, cardsToRemove);
-        }
-
-        cardsToRemove = checkRoyalMarriage(list);
-        if (cardsToRemove != null) {
-            score += 40;
-            list = removeCardFromList(list, cardsToRemove);
-        }
-        return score;
-    }
 
     /**
      * Card Dealing
@@ -289,29 +220,6 @@ public class Pinochle extends CardGame {
         Suit suit = (Suit) card.getSuit();
         Rank rank = (Rank) card.getRank();
         return rank.getRankCardValue() + suit.getSuitShortHand();
-    }
-
-    private boolean checkCardInList(List<Card> cardList, List<String> cardsToCheck) {
-        ArrayList<String> cardsToRemove = new ArrayList<>(cardsToCheck);
-        for (Card card : cardList) {
-            String cardName = getCardName(card);
-            cardsToRemove.remove(cardName);
-        }
-        return cardsToRemove.isEmpty();
-    }
-
-    private List<Card> removeCardFromList(List<Card> cardList, List<String> cardsToRemove) {
-        List<Card> newCardList = new ArrayList<>();
-        List<String> newCardsToRemove = new ArrayList<>(cardsToRemove);
-        for (Card card : cardList) {
-            String cardName = getCardName(card);
-            if (newCardsToRemove.contains(cardName)) {
-                newCardsToRemove.remove(cardName);
-            } else {
-                newCardList.add(card);
-            }
-        }
-        return newCardList;
     }
 
     public Card getRandomCardForHand(Hand hand) {
@@ -930,7 +838,7 @@ public class Pinochle extends CardGame {
         askForBid();
         askForTrumpCard();
         for (int i = 0; i < nbPlayers; i++) {
-            scores[i] = calculateMeldingScore(hands[i].getCardList());
+            scores[i] = meldChecker.calculateMeldingScore(hands[i].getCardList());
             updateScore(i);
             delay(delayTime);
         }
@@ -1061,6 +969,8 @@ public class Pinochle extends CardGame {
         isAuto = Boolean.parseBoolean(properties.getProperty("isAuto"));
         thinkingTime = Integer.parseInt(properties.getProperty("thinkingTime", "200"));
         delayTime = Integer.parseInt(properties.getProperty("delayTime", "50"));
+        meldFactory = new MeldFactory();
+        meldChecker = new MeldChecker(meldFactory);
     }
 
 }

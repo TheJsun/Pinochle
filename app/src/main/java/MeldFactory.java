@@ -2,7 +2,7 @@ import java.util.*;
 public class MeldFactory {
     private static final MeldFactory instance = new MeldFactory();
     private List<Meld> allMelds;
-    private MeldFactory() {
+    public MeldFactory() {
         allMelds = new ArrayList<>();
     }
 

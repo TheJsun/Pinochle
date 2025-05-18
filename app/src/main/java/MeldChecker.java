@@ -20,6 +20,7 @@ public class MeldChecker {
                 cardsToRemove = meld.getCards();
                 score += meld.getPoints();
                 list = removeCardFromList(list, cardsToRemove);
+                //System.out.println(meld.getName());
             }
         }
 
