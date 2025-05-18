@@ -13,15 +13,26 @@ public class MeldChecker {
 
     public int calculateMeldingScore(List<Card> list) {
         int score = 0;
+        boolean ifCommonMarriageFound = false;
 
         for (Meld meld: allMelds){
+
             List<String> cardsToRemove;
-            if (checkCardInList(list, meld.getCards())) {
-                cardsToRemove = meld.getCards();
-                score += meld.getPoints();
-                list = removeCardFromList(list, cardsToRemove);
-                //System.out.println(meld.getName());
+            if (!meld.getName().startsWith("Common Marriage")|| !ifCommonMarriageFound){
+                if (checkCardInList(list, meld.getCards())) {
+                    cardsToRemove = meld.getCards();
+                    score += meld.getPoints();
+                    list = removeCardFromList(list, cardsToRemove);
+                    //System.out.println(meld.getName());
+
+                    //only count common marriage once if found
+                    if (meld.getName().startsWith("Common Marriage")){
+                        ifCommonMarriageFound = true;
+                    }
+
+                }
             }
+
         }
 
         return score;

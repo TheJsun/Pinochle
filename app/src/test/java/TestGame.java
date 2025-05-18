@@ -22,6 +22,7 @@ public class TestGame {
     public void testOriginal() {
         String testProperties = "properties/test1.properties";
         String logResult = runningGame(testProperties);
+        //System.out.println(logResult);
         assertTrue(logResult.contains("Bid:1-140"));
         assertTrue(logResult.contains("Trump: C"));
         assertTrue(logResult.contains("Melding Scores: 190-0"));

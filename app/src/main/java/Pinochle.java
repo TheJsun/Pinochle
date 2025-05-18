@@ -18,6 +18,7 @@ public class Pinochle extends CardGame {
     private String trumpSuit = null;
     private MeldFactory meldFactory;
     private MeldChecker meldChecker;
+    private boolean meldsAdditional = false;
 
     static public final int seed = 30008;
     static final Random random = new Random(seed);
@@ -518,6 +519,7 @@ public class Pinochle extends CardGame {
         String bidOrder = properties.getProperty("players.bid_first", "random");
         String player0Bids = properties.getProperty("players.0.bids", "");
         String player1Bids = properties.getProperty("players.1.bids", "");
+        meldsAdditional = Boolean.parseBoolean(properties.getProperty("melds.additional", "false"));
 
         if (player0Bids != null) {
             if (!player0Bids.isEmpty()) {
@@ -837,6 +839,9 @@ public class Pinochle extends CardGame {
     private void playGame() {
         askForBid();
         askForTrumpCard();
+        meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
+        meldChecker = new MeldChecker(meldFactory);
+
         for (int i = 0; i < nbPlayers; i++) {
             scores[i] = meldChecker.calculateMeldingScore(hands[i].getCardList());
             updateScore(i);
@@ -970,7 +975,7 @@ public class Pinochle extends CardGame {
         thinkingTime = Integer.parseInt(properties.getProperty("thinkingTime", "200"));
         delayTime = Integer.parseInt(properties.getProperty("delayTime", "50"));
         meldFactory = new MeldFactory();
-        meldChecker = new MeldChecker(meldFactory);
+
     }
 
 }
