@@ -19,6 +19,7 @@ public class Pinochle extends CardGame {
     private MeldFactory meldFactory;
     private MeldChecker meldChecker;
     private boolean meldsAdditional = false;
+    private boolean ifSmartBids = false;
 
     static public final int seed = 30008;
     static final Random random = new Random(seed);
@@ -472,29 +473,115 @@ public class Pinochle extends CardGame {
     private void askForBidForPlayerIndex(int playerIndex) {
 
         if (playerIndex == COMPUTER_PLAYER_INDEX) {
-            int bidValue;
-            if (isAuto && computerAutoBids != null && computerAutoBidIndex < computerAutoBids.size()) {
-                bidValue = computerAutoBids.get(computerAutoBidIndex);
-                computerAutoBidIndex++;
-            } else {
-                Random random = new Random();
-                int randomBidBase = random.nextInt(3);
-                bidValue = randomBidBase * 10;
-            }
+            if (ifSmartBids) {
+                int bidValue = 0;
+                Hand hand = hands[COMPUTER_PLAYER_INDEX];
+                List<Card> computerCardHand = hand.getCardList();
 
-            updateBidText(playerIndex, currentBid + bidValue);
+                int maxNumCardPerSuit = 0;
+                Suit majoritySuit = (Suit) computerCardHand.get(0).getSuit();
+                Map<Suit, List<Card>> cardsBySuit = new HashMap<>();
+                for (Card card : computerCardHand) {
+                    Suit suit = (Suit) card.getSuit();
+                    cardsBySuit.putIfAbsent(suit, new ArrayList<>());
+                    cardsBySuit.get(suit).add(card);
+                }
 
-            delay(thinkingTime);
-            if (bidValue == 0) {
-                hasComputerPassed = true;
+                for (Suit suit : cardsBySuit.keySet()) {
+                    if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
+                        maxNumCardPerSuit = cardsBySuit.get(suit).size();
+                        majoritySuit = suit;
+                    }
+                }
+
+                //raise by 20 if more than 5 in same suit
+                if (maxNumCardPerSuit >= 6) {
+                    bidValue += 20;
+                } else {
+                    bidValue += 10;
+                }
+
+                int totalCardVal = 0;
+                for (Card card : cardsBySuit.get(majoritySuit)) {
+                    totalCardVal += card.getValue();
+                }
+
+                int maxNumHighCardPerSuit = 0;
+                Suit highCardSuit = (Suit) computerCardHand.get(0).getSuit();
+                //count no. cards with ace, 10, king per suit
+                Map<Suit, Integer> highCardCountBySuit = new HashMap<>();
+                for (Suit suit : cardsBySuit.keySet()) {
+                    for (Card c : cardsBySuit.get(suit)) {
+                        if (((Rank) c.getRank()).getRankCardValue() == Rank.ACE.getRankCardValue() || ((Rank) c.getRank()).getRankCardValue() == Rank.TEN.getRankCardValue()
+                                || ((Rank) c.getRank()).getRankCardValue() == Rank.KING.getRankCardValue()) {
+                            highCardCountBySuit.put(suit, highCardCountBySuit.getOrDefault(suit, 0) + 1);
+
+                            if (highCardCountBySuit.get(suit) > maxNumHighCardPerSuit) {
+                                maxNumHighCardPerSuit = highCardCountBySuit.get(suit);
+                                highCardSuit = suit;
+                            }
+                        }
+                    }
+                }
+
+                int totalValHighCard = 0;
+                for (Card card : cardsBySuit.get(highCardSuit)) {
+                    totalValHighCard += card.getValue();
+                }
+
+                if (currentBid == 0) {
+                    meldFactory.produceAllMelds(majoritySuit.getSuitShortHand(), meldsAdditional);
+                    meldChecker = new MeldChecker(meldFactory);
+                    currentBid = meldChecker.calculateMeldingScore(hand.getCardList());
+                    ;
+                } else {
+                    //check if bid should be made
+                    if (currentBid + bidValue < Math.max(totalValHighCard, totalCardVal)) {
+                        currentBid += bidValue;
+                    } else {
+                        bidValue = 0;
+                    }
+                }
+
+
+                updateBidText(playerIndex, currentBid);
+                delay(thinkingTime);
+
+                if (bidValue == 0) {
+                    hasComputerPassed = true;
+                    hasHumanBid = false;
+                    return;
+                }
+
+
+                updateBidText(playerIndex, 0);
                 hasHumanBid = false;
+            } else {
+                int bidValue;
+                if (isAuto && computerAutoBids != null && computerAutoBidIndex < computerAutoBids.size()) {
+                    bidValue = computerAutoBids.get(computerAutoBidIndex);
+                    computerAutoBidIndex++;
+                } else {
+                    Random random = new Random();
+                    int randomBidBase = random.nextInt(3);
+                    bidValue = randomBidBase * 10;
+                }
 
-                return;
+                updateBidText(playerIndex, currentBid + bidValue);
+
+                delay(thinkingTime);
+                if (bidValue == 0) {
+                    hasComputerPassed = true;
+                    hasHumanBid = false;
+
+                    return;
+                }
+
+                currentBid += bidValue;
+                updateBidText(playerIndex, 0);
+                hasHumanBid = false;
             }
 
-            currentBid += bidValue;
-            updateBidText(playerIndex, 0);
-            hasHumanBid = false;
         } else {
             displayBidButtons(true);
             updateBidText(playerIndex, 0);
@@ -520,6 +607,7 @@ public class Pinochle extends CardGame {
         String player0Bids = properties.getProperty("players.0.bids", "");
         String player1Bids = properties.getProperty("players.1.bids", "");
         meldsAdditional = Boolean.parseBoolean(properties.getProperty("melds.additional", "false"));
+        ifSmartBids = Boolean.parseBoolean(properties.getProperty("players.0.smartbids", "false"));
 
         if (player0Bids != null) {
             if (!player0Bids.isEmpty()) {
