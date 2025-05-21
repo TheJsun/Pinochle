@@ -470,6 +470,18 @@ public class Pinochle extends CardGame {
         bidPassActor.setActEnabled(isShown);
     }
 
+    private int scoreCardForBid(Card card, String trumpSuitBid){
+        Rank rank = (Rank) card.getRank();
+        Suit suit = (Suit) card.getSuit();
+        boolean isNineCard = rank.getRankCardValue() == Rank.NINE.getRankCardValue();
+        boolean isTrumpCard = suit.getSuitShortHand().equals(trumpSuitBid);
+        if (isNineCard && isTrumpCard) {
+            return Rank.NINE_TRUMP;
+        } else {
+            return rank.getScoreValue();
+        }
+    }
+
     private void askForBidForPlayerIndex(int playerIndex) {
 
         if (playerIndex == COMPUTER_PLAYER_INDEX) {
@@ -480,7 +492,8 @@ public class Pinochle extends CardGame {
 
                 int maxNumCardPerSuit = 0;
                 Suit majoritySuit = (Suit) computerCardHand.get(0).getSuit();
-                Map<Suit, List<Card>> cardsBySuit = new HashMap<>();
+                HashMap<Suit, List<Card>> cardsBySuit = new HashMap<>();
+
                 for (Card card : computerCardHand) {
                     Suit suit = (Suit) card.getSuit();
                     cardsBySuit.putIfAbsent(suit, new ArrayList<>());
@@ -502,8 +515,10 @@ public class Pinochle extends CardGame {
                 }
 
                 int totalCardVal = 0;
-                for (Card card : cardsBySuit.get(majoritySuit)) {
-                    totalCardVal += card.getValue();
+                if (cardsBySuit.containsKey(majoritySuit)) {
+                    for (Card card : cardsBySuit.get(majoritySuit)) {
+                        totalCardVal += scoreCardForBid(card, majoritySuit.getSuitShortHand());
+                    }
                 }
 
                 int maxNumHighCardPerSuit = 0;
@@ -525,17 +540,24 @@ public class Pinochle extends CardGame {
                 }
 
                 int totalValHighCard = 0;
-                for (Card card : cardsBySuit.get(highCardSuit)) {
-                    totalValHighCard += card.getValue();
+                if (cardsBySuit.containsKey(highCardSuit)){
+                    for (Card card : cardsBySuit.get(highCardSuit)) {
+                        totalValHighCard += scoreCardForBid(card, majoritySuit.getSuitShortHand());
+                    }
                 }
 
+
                 if (currentBid == 0) {
+                    //computer takes first bid
                     meldFactory.produceAllMelds(majoritySuit.getSuitShortHand(), meldsAdditional);
                     meldChecker = new MeldChecker(meldFactory);
                     currentBid = meldChecker.calculateMeldingScore(hand.getCardList());
+                    System.out.println("first bid by computer meld score: " + currentBid);
                     ;
                 } else {
                     //check if bid should be made
+                    System.out.println("total val high cards: "+ totalValHighCard);
+                    System.out.println("total card val of majority suit"+ totalCardVal);
                     if (currentBid + bidValue < Math.max(totalValHighCard, totalCardVal)) {
                         currentBid += bidValue;
                     } else {
@@ -545,6 +567,7 @@ public class Pinochle extends CardGame {
 
 
                 updateBidText(playerIndex, currentBid);
+                System.out.println("current bid"+ currentBid);
                 delay(thinkingTime);
 
                 if (bidValue == 0) {
