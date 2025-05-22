@@ -483,7 +483,7 @@ public class Pinochle extends CardGame {
     }
 
     private void askForBidForPlayerIndex(int playerIndex) {
-
+        //System.out.println("current bid "+ currentBid);
         if (playerIndex == COMPUTER_PLAYER_INDEX) {
             if (ifSmartBids) {
                 int bidValue = 0;
@@ -491,16 +491,16 @@ public class Pinochle extends CardGame {
                 List<Card> computerCardHand = hand.getCardList();
 
                 int maxNumCardPerSuit = 0;
-                Suit majoritySuit = (Suit) computerCardHand.get(0).getSuit();
-                HashMap<Suit, List<Card>> cardsBySuit = new HashMap<>();
+                String majoritySuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
+                HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
 
                 for (Card card : computerCardHand) {
-                    Suit suit = (Suit) card.getSuit();
+                    String suit = ((Suit) card.getSuit()).getSuitShortHand();
                     cardsBySuit.putIfAbsent(suit, new ArrayList<>());
                     cardsBySuit.get(suit).add(card);
                 }
 
-                for (Suit suit : cardsBySuit.keySet()) {
+                for (String suit : cardsBySuit.keySet()) {
                     if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
                         maxNumCardPerSuit = cardsBySuit.get(suit).size();
                         majoritySuit = suit;
@@ -517,15 +517,15 @@ public class Pinochle extends CardGame {
                 int totalCardVal = 0;
                 if (cardsBySuit.containsKey(majoritySuit)) {
                     for (Card card : cardsBySuit.get(majoritySuit)) {
-                        totalCardVal += scoreCardForBid(card, majoritySuit.getSuitShortHand());
+                        totalCardVal += scoreCardForBid(card, majoritySuit);
                     }
                 }
 
                 int maxNumHighCardPerSuit = 0;
-                Suit highCardSuit = (Suit) computerCardHand.get(0).getSuit();
+                String highCardSuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
                 //count no. cards with ace, 10, king per suit
-                Map<Suit, Integer> highCardCountBySuit = new HashMap<>();
-                for (Suit suit : cardsBySuit.keySet()) {
+                Map<String, Integer> highCardCountBySuit = new HashMap<>();
+                for (String suit : cardsBySuit.keySet()) {
                     for (Card c : cardsBySuit.get(suit)) {
                         if (((Rank) c.getRank()).getRankCardValue() == Rank.ACE.getRankCardValue() || ((Rank) c.getRank()).getRankCardValue() == Rank.TEN.getRankCardValue()
                                 || ((Rank) c.getRank()).getRankCardValue() == Rank.KING.getRankCardValue()) {
@@ -542,12 +542,12 @@ public class Pinochle extends CardGame {
                 int totalValHighCard = 0;
                 if (cardsBySuit.containsKey(highCardSuit)){
                     for (Card card : cardsBySuit.get(highCardSuit)) {
-                        totalValHighCard += scoreCardForBid(card, majoritySuit.getSuitShortHand());
+                        totalValHighCard += scoreCardForBid(card, majoritySuit);
                     }
                 }
 
                 //compute meld score
-                meldFactory.produceAllMelds(majoritySuit.getSuitShortHand(), meldsAdditional);
+                meldFactory.produceAllMelds(majoritySuit, meldsAdditional);
                 meldChecker = new MeldChecker(meldFactory);
                 int meldScore = meldChecker.calculateMeldingScore(hand.getCardList());
 
@@ -563,9 +563,7 @@ public class Pinochle extends CardGame {
                     }
                 }
 
-
                 updateBidText(playerIndex, currentBid);
-                System.out.println("current bid"+ currentBid);
                 delay(thinkingTime);
 
                 if (bidValue == 0) {
@@ -692,23 +690,23 @@ public class Pinochle extends CardGame {
                 List<Card> computerCardHand = hand.getCardList();
 
                 int maxNumCardPerSuit = 0;
-                Suit majoritySuit = (Suit) computerCardHand.get(0).getSuit();
-                HashMap<Suit, List<Card>> cardsBySuit = new HashMap<>();
+                String majoritySuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
+                HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
 
                 for (Card card : computerCardHand) {
-                    Suit suit = (Suit) card.getSuit();
+                    String suit = ((Suit) card.getSuit()).getSuitShortHand();
                     cardsBySuit.putIfAbsent(suit, new ArrayList<>());
                     cardsBySuit.get(suit).add(card);
                 }
 
-                for (Suit suit : cardsBySuit.keySet()) {
+                for (String suit : cardsBySuit.keySet()) {
                     if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
                         maxNumCardPerSuit = cardsBySuit.get(suit).size();
                         majoritySuit = suit;
                     }
                 }
-                Suit selectedTrumpSuit = majoritySuit;
-                trumpSuit = selectedTrumpSuit.getSuitShortHand();
+
+                trumpSuit = majoritySuit;
             } else {
                 Suit selectedTrumpSuit = Arrays.stream(Suit.values()).findAny().get();
                 trumpSuit = selectedTrumpSuit.getSuitShortHand();
