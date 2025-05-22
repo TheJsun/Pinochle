@@ -546,19 +546,17 @@ public class Pinochle extends CardGame {
                     }
                 }
 
+                //compute meld score
+                meldFactory.produceAllMelds(majoritySuit.getSuitShortHand(), meldsAdditional);
+                meldChecker = new MeldChecker(meldFactory);
+                int meldScore = meldChecker.calculateMeldingScore(hand.getCardList());
 
                 if (currentBid == 0) {
-                    //computer takes first bid
-                    meldFactory.produceAllMelds(majoritySuit.getSuitShortHand(), meldsAdditional);
-                    meldChecker = new MeldChecker(meldFactory);
-                    currentBid = meldChecker.calculateMeldingScore(hand.getCardList());
-                    System.out.println("first bid by computer meld score: " + currentBid);
-                    ;
+                    //computer takes first bid, bid meld score
+                    currentBid = meldScore;
                 } else {
                     //check if bid should be made
-                    System.out.println("total val high cards: "+ totalValHighCard);
-                    System.out.println("total card val of majority suit"+ totalCardVal);
-                    if (currentBid + bidValue < Math.max(totalValHighCard, totalCardVal)) {
+                    if (currentBid + bidValue < meldScore + Math.max(totalValHighCard, totalCardVal)) {
                         currentBid += bidValue;
                     } else {
                         bidValue = 0;
@@ -688,8 +686,34 @@ public class Pinochle extends CardGame {
 
         addActor(trumpInstructionActor, trumpInstructionLocation);
         if (bidWinPlayerIndex == COMPUTER_PLAYER_INDEX) {
-            Suit selectedTrumpSuit = Arrays.stream(Suit.values()).findAny().get();
-            trumpSuit = selectedTrumpSuit.getSuitShortHand();
+            if (ifSmartBids){
+                //pick majority suit as trump suit
+                Hand hand = hands[COMPUTER_PLAYER_INDEX];
+                List<Card> computerCardHand = hand.getCardList();
+
+                int maxNumCardPerSuit = 0;
+                Suit majoritySuit = (Suit) computerCardHand.get(0).getSuit();
+                HashMap<Suit, List<Card>> cardsBySuit = new HashMap<>();
+
+                for (Card card : computerCardHand) {
+                    Suit suit = (Suit) card.getSuit();
+                    cardsBySuit.putIfAbsent(suit, new ArrayList<>());
+                    cardsBySuit.get(suit).add(card);
+                }
+
+                for (Suit suit : cardsBySuit.keySet()) {
+                    if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
+                        maxNumCardPerSuit = cardsBySuit.get(suit).size();
+                        majoritySuit = suit;
+                    }
+                }
+                Suit selectedTrumpSuit = majoritySuit;
+                trumpSuit = selectedTrumpSuit.getSuitShortHand();
+            } else {
+                Suit selectedTrumpSuit = Arrays.stream(Suit.values()).findAny().get();
+                trumpSuit = selectedTrumpSuit.getSuitShortHand();
+            }
+
         } else {
             addActor(clubTrumpActor, clubTrumpLocation);
             addActor(spadeTrumpActor, spadeTrumpLocation);
