@@ -93,6 +93,10 @@ public class MeldFactory {
         return allMelds;
     }
 
+    public void resetFactory(){
+        this.allMelds = new ArrayList<>();
+    }
+
 
 
 

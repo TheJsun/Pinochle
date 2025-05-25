@@ -483,13 +483,13 @@ public class Pinochle extends CardGame {
     }
 
     private void askForBidForPlayerIndex(int playerIndex) {
-        //System.out.println("current bid "+ currentBid);
         if (playerIndex == COMPUTER_PLAYER_INDEX) {
             if (ifSmartBids) {
                 int bidValue = 0;
                 Hand hand = hands[COMPUTER_PLAYER_INDEX];
                 List<Card> computerCardHand = hand.getCardList();
 
+                //count how many cards per suit
                 int maxNumCardPerSuit = 0;
                 String majoritySuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
                 HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
@@ -514,6 +514,7 @@ public class Pinochle extends CardGame {
                     bidValue += 10;
                 }
 
+                //total card val of majority suit
                 int totalCardVal = 0;
                 if (cardsBySuit.containsKey(majoritySuit)) {
                     for (Card card : cardsBySuit.get(majoritySuit)) {
@@ -547,6 +548,7 @@ public class Pinochle extends CardGame {
                 }
 
                 //compute meld score
+                meldFactory.resetFactory();
                 meldFactory.produceAllMelds(majoritySuit, meldsAdditional);
                 meldChecker = new MeldChecker(meldFactory);
                 int meldScore = meldChecker.calculateMeldingScore(hand.getCardList());
@@ -571,7 +573,6 @@ public class Pinochle extends CardGame {
                     hasHumanBid = false;
                     return;
                 }
-
 
                 updateBidText(playerIndex, 0);
                 hasHumanBid = false;
@@ -972,6 +973,8 @@ public class Pinochle extends CardGame {
     private void playGame() {
         askForBid();
         askForTrumpCard();
+
+        meldFactory.resetFactory();
         meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
         meldChecker = new MeldChecker(meldFactory);
 
