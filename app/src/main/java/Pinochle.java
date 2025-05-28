@@ -20,7 +20,6 @@ public class Pinochle extends CardGame {
     private MeldChecker meldChecker;
     private boolean meldsAdditional = false;
     private boolean ifSmartBids = false;
-    private boolean ifSmartTricks = true;
     private BiddingStrategy computerBiddingStrat;
     private TrickingStrategy computerTrickingStrategy;
 
@@ -889,6 +888,10 @@ public class Pinochle extends CardGame {
         askForBid();
         askForTrumpCard();
 
+        if (!isAuto) {
+            computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+        }
+
         meldFactory.resetFactory();
         meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
         meldChecker = new MeldChecker(meldFactory);
@@ -941,9 +944,9 @@ public class Pinochle extends CardGame {
                         selected = null;
                         while (null == selected) delay(delayTime);
                         selected.removeFromHand(true);
+                        computerTrickingStrategy.updateRemainingCards(selected);
                     } else {
                         setStatusText("Player " + nextPlayer + " thinking...");
-                        computerTrickingStrategy = new SmartTrickingStrategy(hands[nextPlayer]);
                         selected = getRandomCardForHand(hands[nextPlayer]);
                         selected.removeFromHand(true);
                     }
