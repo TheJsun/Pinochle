@@ -20,7 +20,9 @@ public class Pinochle extends CardGame {
     private MeldChecker meldChecker;
     private boolean meldsAdditional = false;
     private boolean ifSmartBids = false;
+    private boolean ifSmartTricks = true;
     private BiddingStrategy computerBiddingStrat;
+    private TrickingStrategy computerTrickingStrategy;
 
     static public final int seed = 30008;
     static final Random random = new Random(seed);
@@ -941,6 +943,7 @@ public class Pinochle extends CardGame {
                         selected.removeFromHand(true);
                     } else {
                         setStatusText("Player " + nextPlayer + " thinking...");
+                        computerTrickingStrategy = new SmartTrickingStrategy(hands[nextPlayer]);
                         selected = getRandomCardForHand(hands[nextPlayer]);
                         selected.removeFromHand(true);
                     }
