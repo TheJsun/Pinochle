@@ -23,7 +23,6 @@ public class MeldChecker {
                     cardsToRemove = meld.getCards();
                     score += meld.getPoints();
                     list = removeCardFromList(list, cardsToRemove);
-                    //System.out.println(meld.getName());
 
                     //only count common marriage once if found
                     if (meld.getName().startsWith("Common Marriage")){

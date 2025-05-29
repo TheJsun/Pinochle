@@ -20,6 +20,9 @@ public class Pinochle extends CardGame {
     private MeldChecker meldChecker;
     private boolean meldsAdditional = false;
     private boolean ifSmartBids = false;
+    private boolean ifSmartTricks = true;
+    private BiddingStrategy computerBiddingStrat;
+    private TrickingStrategy computerTrickingStrategy;
 
     static public final int seed = 30008;
     static final Random random = new Random(seed);
@@ -552,105 +555,19 @@ public class Pinochle extends CardGame {
         bidPassActor.setActEnabled(isShown);
     }
 
-    private int scoreCardForBid(Card card, String trumpSuitBid){
-        Rank rank = (Rank) card.getRank();
-        Suit suit = (Suit) card.getSuit();
-        boolean isNineCard = rank.getRankCardValue() == Rank.NINE.getRankCardValue();
-        boolean isTrumpCard = suit.getSuitShortHand().equals(trumpSuitBid);
-        if (isNineCard && isTrumpCard) {
-            return Rank.NINE_TRUMP;
-        } else {
-            return rank.getScoreValue();
-        }
-    }
 
     private void askForBidForPlayerIndex(int playerIndex) {
         if (playerIndex == COMPUTER_PLAYER_INDEX) {
             if (ifSmartBids) {
-                int bidValue = 0;
                 Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                List<Card> computerCardHand = hand.getCardList();
-
-                //count how many cards per suit
-                int maxNumCardPerSuit = 0;
-                String majoritySuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
-                HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
-
-                for (Card card : computerCardHand) {
-                    String suit = ((Suit) card.getSuit()).getSuitShortHand();
-                    cardsBySuit.putIfAbsent(suit, new ArrayList<>());
-                    cardsBySuit.get(suit).add(card);
-                }
-
-                for (String suit : cardsBySuit.keySet()) {
-                    if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
-                        maxNumCardPerSuit = cardsBySuit.get(suit).size();
-                        majoritySuit = suit;
-                    }
-                }
-
-                //raise by 20 if more than 5 in same suit
-                if (maxNumCardPerSuit >= 6) {
-                    bidValue += 20;
-                } else {
-                    bidValue += 10;
-                }
-
-                //total card val of majority suit
-                int totalCardVal = 0;
-                if (cardsBySuit.containsKey(majoritySuit)) {
-                    for (Card card : cardsBySuit.get(majoritySuit)) {
-                        totalCardVal += scoreCardForBid(card, majoritySuit);
-                    }
-                }
-
-                int maxNumHighCardPerSuit = 0;
-                String highCardSuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
-                //count no. cards with ace, 10, king per suit
-                Map<String, Integer> highCardCountBySuit = new HashMap<>();
-                for (String suit : cardsBySuit.keySet()) {
-                    for (Card c : cardsBySuit.get(suit)) {
-                        if (((Rank) c.getRank()).getRankCardValue() == Rank.ACE.getRankCardValue() || ((Rank) c.getRank()).getRankCardValue() == Rank.TEN.getRankCardValue()
-                                || ((Rank) c.getRank()).getRankCardValue() == Rank.KING.getRankCardValue()) {
-                            highCardCountBySuit.put(suit, highCardCountBySuit.getOrDefault(suit, 0) + 1);
-
-                            if (highCardCountBySuit.get(suit) > maxNumHighCardPerSuit) {
-                                maxNumHighCardPerSuit = highCardCountBySuit.get(suit);
-                                highCardSuit = suit;
-                            }
-                        }
-                    }
-                }
-
-                int totalValHighCard = 0;
-                if (cardsBySuit.containsKey(highCardSuit)){
-                    for (Card card : cardsBySuit.get(highCardSuit)) {
-                        totalValHighCard += scoreCardForBid(card, majoritySuit);
-                    }
-                }
-
-                //compute meld score
-                meldFactory.resetFactory();
-                meldFactory.produceAllMelds(majoritySuit, meldsAdditional);
-                meldChecker = new MeldChecker(meldFactory);
-                int meldScore = meldChecker.calculateMeldingScore(hand.getCardList());
-
-                if (currentBid == 0) {
-                    //computer takes first bid, bid meld score
-                    currentBid = meldScore;
-                } else {
-                    //check if bid should be made
-                    if (currentBid + bidValue < meldScore + Math.max(totalValHighCard, totalCardVal)) {
-                        currentBid += bidValue;
-                    } else {
-                        bidValue = 0;
-                    }
-                }
+                int bidVal = computerBiddingStrat.getBid(hand, currentBid, meldFactory, meldsAdditional);
+                int oldBid = currentBid;
+                currentBid = bidVal;
 
                 updateBidText(playerIndex, currentBid);
                 delay(thinkingTime);
 
-                if (bidValue == 0) {
+                if (oldBid-currentBid == 0) {
                     hasComputerPassed = true;
                     hasHumanBid = false;
                     return;
@@ -659,15 +576,8 @@ public class Pinochle extends CardGame {
                 updateBidText(playerIndex, 0);
                 hasHumanBid = false;
             } else {
-                int bidValue;
-                if (isAuto && computerAutoBids != null && computerAutoBidIndex < computerAutoBids.size()) {
-                    bidValue = computerAutoBids.get(computerAutoBidIndex);
-                    computerAutoBidIndex++;
-                } else {
-                    Random random = new Random();
-                    int randomBidBase = random.nextInt(3);
-                    bidValue = randomBidBase * 10;
-                }
+                Hand hand = hands[HUMAN_PLAYER_INDEX];
+                int bidValue = computerBiddingStrat.getBid(hand, currentBid, meldFactory, meldsAdditional);
 
                 updateBidText(playerIndex, currentBid + bidValue);
 
@@ -675,7 +585,6 @@ public class Pinochle extends CardGame {
                 if (bidValue == 0) {
                     hasComputerPassed = true;
                     hasHumanBid = false;
-
                     return;
                 }
 
@@ -723,6 +632,12 @@ public class Pinochle extends CardGame {
                 List<String> bidStrings = Arrays.asList(player1Bids.split(","));
                 humanAutoBids.addAll(bidStrings.stream().map(Integer::parseInt).toList());
             }
+        }
+
+        if (ifSmartBids){
+            computerBiddingStrat = new SmartBiddingStrategy();
+        } else {
+            computerBiddingStrat =new NaiveBiddingStrategy(computerAutoBids, isAuto);
         }
 
         boolean isContinueBidding = true;
@@ -1250,6 +1165,7 @@ public class Pinochle extends CardGame {
                         selected.removeFromHand(true);
                     } else {
                         setStatusText("Player " + nextPlayer + " thinking...");
+                        computerTrickingStrategy = new SmartTrickingStrategy(hands[nextPlayer]);
                         selected = getRandomCardForHand(hands[nextPlayer]);
                         selected.removeFromHand(true);
                     }
