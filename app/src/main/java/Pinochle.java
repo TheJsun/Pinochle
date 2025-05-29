@@ -996,42 +996,14 @@ public class Pinochle extends CardGame {
                 // Now, simulating the discarding process
                 for (int i = 0; i < nbPlayers; i++) {
                     int nbCardsPerPlayer = 12;
-                    int cardsToDiscard = hands[i].getNumberOfCards() - nbCardsPerPlayer;
-
                     if (i == HUMAN_PLAYER_INDEX) {
                         replaceHand(hands[i], i);
 
                     } else {
-                        // Adding computer logic
+                        // Loading the computer's discard strategy
                         Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                        List<Card> computerCardHand = hand.getCardList();
-
-                        int minNumCardPerSuit = 100;
-                        String discardSuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
-                        HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
-
-                        for (Card card : computerCardHand) {
-                            String suit = ((Suit) card.getSuit()).getSuitShortHand();
-                            cardsBySuit.putIfAbsent(suit, new ArrayList<>());
-                            cardsBySuit.get(suit).add(card);
-                        }
-
-                        while (cardsToDiscard > 0) {
-                            for (String suit : cardsBySuit.keySet()) {
-                                if ((cardsBySuit.get(suit).size() < minNumCardPerSuit) && (!suit.equals(trumpSuit) && !cardsBySuit.get(suit).isEmpty())) {
-                                    minNumCardPerSuit = cardsBySuit.get(suit).size();
-                                    discardSuit = suit;
-                                }
-                            }
-                            selected = cardsBySuit.get(discardSuit).get(0);
-                            selected.removeFromHand(true);
-                            cardsBySuit.get(discardSuit).remove(selected);
-
-                            if (cardsBySuit.get(discardSuit).isEmpty()) {
-                                minNumCardPerSuit = 100;
-                            }
-                            cardsToDiscard -= 1;
-                        }
+                        CutThroatSetup computerSetup = new CutThroatSetup(hands[i], hand.getCardList(), trumpSuit, nbCardsPerPlayer, new FewestSuitDiscardStrategy());
+                        computerSetup.playOut();
                     }
                 }
             }
@@ -1051,14 +1023,16 @@ public class Pinochle extends CardGame {
                 if (HUMAN_PLAYER_INDEX == nextPlayer) {
                     playingArea.setTouchEnabled(true);
                     setStatus("Player " + nextPlayer + " is playing. Please double click on a card to keep");
-
                     selected = null;
                     while (selected == null) delay(delayTime);
 
                 } else {
-                    // Computer logic (pick a random card)
+                    // Computer strategy (pick a random card)
+                    CardSelectionStrategy selectionStrategy = new RandomSelectionStrategy();
                     setStatusText("Player " + nextPlayer + " thinking...");
-                    selected = randomCard(playingArea.getCardList());
+
+                    selected = selectionStrategy.chooseCard(playingArea.getCardList(), trumpSuit);
+                    selected.transfer(hands[nextPlayer], true);
                 }
 
                 selected.transfer(hands[nextPlayer], true);
@@ -1079,7 +1053,6 @@ public class Pinochle extends CardGame {
                     if (i == HUMAN_PLAYER_INDEX) {
                         while (cardsToDiscard > 0) {
                             hands[HUMAN_PLAYER_INDEX].setTouchEnabled(true);
-
                             setStatus("Player " + i + " is playing. Please discard " + cardsToDiscard + " more cards");
                             selected = null;
                             while (selected == null) delay(delayTime);
@@ -1087,36 +1060,10 @@ public class Pinochle extends CardGame {
                             cardsToDiscard -= 1;
                         }
                     } else {
-                        // Adding computer logic
+                        // Loading computer discard strategy
                         Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                        List<Card> computerCardHand = hand.getCardList();
-
-                        int minNumCardPerSuit = 100;
-                        String discardSuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
-                        HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
-
-                        for (Card card : computerCardHand) {
-                            String suit = ((Suit) card.getSuit()).getSuitShortHand();
-                            cardsBySuit.putIfAbsent(suit, new ArrayList<>());
-                            cardsBySuit.get(suit).add(card);
-                        }
-
-                        while (cardsToDiscard > 0) {
-                            for (String suit : cardsBySuit.keySet()) {
-                                if ((cardsBySuit.get(suit).size() < minNumCardPerSuit) && (!suit.equals(trumpSuit) && !cardsBySuit.get(suit).isEmpty())) {
-                                    minNumCardPerSuit = cardsBySuit.get(suit).size();
-                                    discardSuit = suit;
-                                }
-                            }
-                            selected = cardsBySuit.get(discardSuit).get(0);
-                            selected.removeFromHand(true);
-                            cardsBySuit.get(discardSuit).remove(selected);
-
-                            if (cardsBySuit.get(discardSuit).isEmpty()) {
-                                minNumCardPerSuit = 100;
-                            }
-                            cardsToDiscard -= 1;
-                        }
+                        CutThroatSetup computerSetup = new CutThroatSetup(hands[i], hand.getCardList(), trumpSuit, nbCardsPerPlayer, new FewestSuitDiscardStrategy());
+                        computerSetup.playOut();
                     }
                 }
             }
