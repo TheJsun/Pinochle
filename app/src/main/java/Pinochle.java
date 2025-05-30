@@ -20,6 +20,7 @@ public class Pinochle extends CardGame {
     private MeldChecker meldChecker;
     private boolean meldsAdditional = false;
     private boolean ifSmartBids = false;
+    private boolean ifSmartTricks = false;
     private BiddingStrategy computerBiddingStrat;
     private TrickingStrategy computerTrickingStrategy;
 
@@ -982,7 +983,11 @@ public class Pinochle extends CardGame {
         meldChecker = new MeldChecker(meldFactory);
 
         if (!isAuto){
-            computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+            if (ifSmartBids) {
+                computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+            } else {
+                computerTrickingStrategy = new RandomTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+            }
         }
 
         for (int i = 0; i < nbPlayers; i++) {
