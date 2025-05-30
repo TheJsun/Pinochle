@@ -55,10 +55,8 @@ public class SmartTrickingStrategy implements TrickingStrategy {
         ownHand.sort(Hand.SortType.RANKPRIORITY, true);
 
         if (lastPlayedCard == null) {
-            System.out.println("no last card");
             return getLeadingCard();
         } else {
-            System.out.println("last card: " + lastPlayedCard);
             return getFollowingCard();
         }
     }
