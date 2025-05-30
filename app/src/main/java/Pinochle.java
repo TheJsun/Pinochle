@@ -22,6 +22,7 @@ public class Pinochle extends CardGame {
     private boolean ifSmartBids = false;
     private boolean ifSmartTricks = true;
     private BiddingStrategy computerBiddingStrat;
+
     private TrickingStrategy computerTrickingStrategy;
 
     static public final int seed = 30008;
@@ -978,6 +979,10 @@ public class Pinochle extends CardGame {
         meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
         meldChecker = new MeldChecker(meldFactory);
 
+        if (!isAuto){
+            computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+        }
+
         for (int i = 0; i < nbPlayers; i++) {
             scores[i] = meldChecker.calculateMeldingScore(hands[i].getCardList());
             updateScore(i);
@@ -1112,8 +1117,7 @@ public class Pinochle extends CardGame {
                         selected.removeFromHand(true);
                     } else {
                         setStatusText("Player " + nextPlayer + " thinking...");
-                        computerTrickingStrategy = new SmartTrickingStrategy(hands[nextPlayer]);
-                        selected = getRandomCardForHand(hands[nextPlayer]);
+                        selected = computerTrickingStrategy.getOptimalCard();
                         selected.removeFromHand(true);
                     }
                 }
@@ -1128,10 +1132,11 @@ public class Pinochle extends CardGame {
                     delay(delayTime);
                     int trickWinPlayerIndex = checkWinner(nextPlayer);
                     transferCardsToWinner(trickWinPlayerIndex);
-
                     nextPlayer = trickWinPlayerIndex;
+                    computerTrickingStrategy.setLastPlayedCard(null);
                 } else {
                     nextPlayer = (nextPlayer + 1) % nbPlayers;
+                    computerTrickingStrategy.setLastPlayedCard(selected);
                 }
             }
         }
