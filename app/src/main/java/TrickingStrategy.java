@@ -3,5 +3,5 @@ import ch.aplu.jcardgame.Hand;
 
 public interface TrickingStrategy {
     public Card getOptimalCard();
-    public void updateRemainingCards(Card playedCard);
+    public void setLastPlayedCard(Card lastPlayedCard);
 }

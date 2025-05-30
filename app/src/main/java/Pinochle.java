@@ -21,6 +21,7 @@ public class Pinochle extends CardGame {
     private boolean meldsAdditional = false;
     private boolean ifSmartBids = false;
     private BiddingStrategy computerBiddingStrat;
+
     private TrickingStrategy computerTrickingStrategy;
 
     static public final int seed = 30008;
@@ -33,6 +34,7 @@ public class Pinochle extends CardGame {
     private final String version = "1.0";
     public final int nbPlayers = 2;
     public final int nbStartCards = 12;
+    public final int nbEndCards = 24;
     private final int handWidth = 400;
     private final int trickWidth = 40;
     private int currentBid = 0;
@@ -120,14 +122,17 @@ public class Pinochle extends CardGame {
 
     public void setStatus(String string) {
         setStatusText(string);
+
     }
 
     private int[] scores = new int[nbPlayers];
 
     private int[] autoIndexHands = new int[nbPlayers];
     private boolean isAuto = false;
+    private boolean cutThroatMode = false;
     private Hand playingArea;
     private Hand pack;
+    private Hand packCopy;
 
     /**
      * Score Section
@@ -164,15 +169,18 @@ public class Pinochle extends CardGame {
 
 
     private Card selected;
+    private Card drawnCard;
 
     private void initGame() {
         hands = new Hand[nbPlayers];
         trickWinningHands = new Hand[nbPlayers];
+
         for (int i = 0; i < nbPlayers; i++) {
             hands[i] = new Hand(deck);
             trickWinningHands[i] = new Hand(deck);
         }
         playingArea = new Hand(deck);
+
         dealingOut(hands, nbPlayers, nbStartCards);
         playingArea.setView(this, new RowLayout(playingLocation, (playingArea.getNumberOfCards() + 3) * trickWidth));
         playingArea.draw();
@@ -193,6 +201,16 @@ public class Pinochle extends CardGame {
             }
         };
         hands[HUMAN_PLAYER_INDEX].addCardListener(cardListener);
+
+        CardListener cutthroatListener = new CardAdapter() {
+            public void leftDoubleClicked(Card card) {
+                selected = card;
+                playingArea.setTouchEnabled(false);
+            }
+        };
+        playingArea.addCardListener(cutthroatListener);
+
+
         // graphics
         RowLayout[] layouts = new RowLayout[nbPlayers];
         for (int i = 0; i < nbPlayers; i++) {
@@ -204,7 +222,6 @@ public class Pinochle extends CardGame {
         }
 
         RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
-
         for (int i = 0; i < nbPlayers; i++) {
             trickHandLayouts[i] = new RowLayout(trickHandLocations[i], handWidth);
             trickHandLayouts[i].setRotationAngle(90 + 180 * i);
@@ -287,7 +304,6 @@ public class Pinochle extends CardGame {
                 return card;
             }
         }
-
         return null;
     }
 
@@ -306,12 +322,79 @@ public class Pinochle extends CardGame {
         return dealt;
     }
 
+    private void addStockpileCards(Hand[] hands, int nbPlayers, int nbCardsPerPlayer){
+        int maxCardsNeeded = 0;
+        for (int i = 0; i < nbPlayers; i++) {
+            int cardsNeeded = nbCardsPerPlayer - hands[i].getNumberOfCards();
+            if (cardsNeeded > maxCardsNeeded) {
+                maxCardsNeeded = cardsNeeded;
+            }
+        }
+
+        for (int j = 0; j < maxCardsNeeded; j++) {
+            for (int i = 0; i < nbPlayers; i++) {
+                if (hands[i].getNumberOfCards() >= nbCardsPerPlayer) continue;
+                if (pack.isEmpty()) return;
+
+                Card dealt = randomCard(pack.getCardList());
+                dealt.removeFromHand(true);
+                hands[i].insert(dealt, true);
+            }
+        }
+    }
+
+    private void simulateExtraCardDistribution(){
+        for (int i = 0; i < nbPlayers; i++) {
+            String extraCardsKey = "players." + i + ".extra_cards";
+            String extraCardsValue = properties.getProperty(extraCardsKey);
+
+            String[] extraCards = extraCardsValue.split(",");
+            for (String extraCard : extraCards) {
+                if (extraCard.length() <= 1) {
+                    continue;
+                }
+                Card card = getCardFromList(pack.getCardList(), extraCard);
+                if (card != null) {
+                    card.removeFromHand(false);
+                    hands[i].insert(card, false);
+                }
+            }
+        }
+    }
+
+
+
+    private void replaceHand(Hand hand, int playerIndex){
+        for (int i = hand.getNumberOfCards() - 1; i >= 0; i--) {
+            hand.remove(i, false);
+        }
+
+        String finalCardsKey = "players." + playerIndex + ".final_cards";
+        String finalCardsValue = properties.getProperty(finalCardsKey);
+        String[] finalCards = finalCardsValue.split(",");
+
+        for (String finalCard : finalCards) {
+            if (finalCard.length() <= 1) {
+                continue;
+            }
+            Card card = getCardFromList(packCopy.getCardList(), finalCard);
+            if (card != null) {
+                card.removeFromHand(false);
+                hand.insert(card, false);
+            } else {
+                System.out.println("inserting failed");
+            }
+        }
+    }
+
     private void dealingOut(Hand[] hands, int nbPlayers, int nbCardsPerPlayer) {
         pack = deck.toHand(false);
+        packCopy = deck.toHand(false);
 
         for (int i = 0; i < nbPlayers; i++) {
             String initialCardsKey = "players." + i + ".initialcards";
             String initialCardsValue = properties.getProperty(initialCardsKey);
+
             if (initialCardsValue == null) {
                 continue;
             }
@@ -848,12 +931,15 @@ public class Pinochle extends CardGame {
         playingArea.removeAll(true);
         RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
         delay(delayTime);
+
+
         for (int i = 0; i < nbPlayers; i++) {
             trickHandLayouts[i] = new RowLayout(trickHandLocations[i], handWidth);
             trickHandLayouts[i].setRotationAngle(90);
             trickWinningHands[i].setView(this, trickHandLayouts[i]);
             trickWinningHands[i].draw();
         }
+
 
         delay(delayTime);
     }
@@ -896,6 +982,10 @@ public class Pinochle extends CardGame {
         meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
         meldChecker = new MeldChecker(meldFactory);
 
+        if (!isAuto){
+            computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+        }
+
         for (int i = 0; i < nbPlayers; i++) {
             scores[i] = meldChecker.calculateMeldingScore(hands[i].getCardList());
             updateScore(i);
@@ -904,6 +994,90 @@ public class Pinochle extends CardGame {
         addTrumpInfoToLog();
 
         int nextPlayer = bidWinPlayerIndex;
+        int dealerPlayer = (bidWinPlayerIndex == 1) ? 0 : 1;
+
+        if (cutThroatMode) {
+            if (isAuto) {
+                // Simulating distribution of cards
+                simulateExtraCardDistribution();
+
+                // Now, simulating the discarding process
+                for (int i = 0; i < nbPlayers; i++) {
+                    int nbCardsPerPlayer = 12;
+                    if (i == HUMAN_PLAYER_INDEX) {
+                        replaceHand(hands[i], i);
+
+                    } else {
+                        // Loading the computer's discard strategy
+                        Hand hand = hands[COMPUTER_PLAYER_INDEX];
+                        CutThroatSetup computerSetup = new CutThroatSetup(hands[i], hand.getCardList(), trumpSuit, nbCardsPerPlayer, new FewestSuitDiscardStrategy());
+                        computerSetup.playOut();
+                    }
+                }
+            }
+
+            if (!isAuto) {
+                // Drawing top two cards from the deck
+                for (int i = 0; i < 2; i++) {
+                    drawnCard = pack.getFirst();
+                    pack.removeFirst(false);
+                    playingArea.insert(drawnCard, true);
+                }
+
+                playingArea.setView(this, new RowLayout(playingLocation, (playingArea.getNumberOfCards() + 2) * trickWidth));
+                playingArea.draw();
+
+                // Winner can now choose a card to take
+                if (HUMAN_PLAYER_INDEX == nextPlayer) {
+                    playingArea.setTouchEnabled(true);
+                    setStatus("Player " + nextPlayer + " is playing. Please double click on a card to keep");
+                    selected = null;
+                    while (selected == null) delay(delayTime);
+
+                } else {
+                    // Computer strategy (pick a random card)
+                    CardSelectionStrategy selectionStrategy = new RandomSelectionStrategy();
+                    setStatusText("Player " + nextPlayer + " thinking...");
+
+                    selected = selectionStrategy.chooseCard(playingArea.getCardList(), trumpSuit);
+                    selected.transfer(hands[nextPlayer], true);
+                }
+
+                selected.transfer(hands[nextPlayer], true);
+                playingArea.remove(selected, false);
+                Card remainingCard = playingArea.getCardList().get(0);
+                remainingCard.transfer(hands[dealerPlayer], true);
+                playingArea.removeAll(false);
+                playingArea.setTouchEnabled(false);
+
+                // Distribute the rest of stockpile cards
+                addStockpileCards(hands, nbPlayers, nbEndCards);
+
+                // Now, players should choose which 12 cards to keep/discard
+                for (int i = 0; i < nbPlayers; i++) {
+                    int nbCardsPerPlayer = 12;
+                    int cardsToDiscard = hands[i].getNumberOfCards() - nbCardsPerPlayer;
+
+                    if (i == HUMAN_PLAYER_INDEX) {
+                        while (cardsToDiscard > 0) {
+                            hands[HUMAN_PLAYER_INDEX].setTouchEnabled(true);
+                            setStatus("Player " + i + " is playing. Please discard " + cardsToDiscard + " more cards");
+                            selected = null;
+                            while (selected == null) delay(delayTime);
+                            selected.removeFromHand(true);
+                            cardsToDiscard -= 1;
+                        }
+                    } else {
+                        // Loading computer discard strategy
+                        Hand hand = hands[COMPUTER_PLAYER_INDEX];
+                        CutThroatSetup computerSetup = new CutThroatSetup(hands[i], hand.getCardList(), trumpSuit, nbCardsPerPlayer, new FewestSuitDiscardStrategy());
+                        computerSetup.playOut();
+                    }
+                }
+            }
+        }
+
+        // Cutthroat stage now over, move on to the next stage
         int numberOfCards = hands[COMPUTER_PLAYER_INDEX].getNumberOfCards();
         addPlayerCardsToLog();
         for (int i = 0; i < numberOfCards; i++) {
@@ -947,7 +1121,7 @@ public class Pinochle extends CardGame {
                         computerTrickingStrategy.updateRemainingCards(selected);
                     } else {
                         setStatusText("Player " + nextPlayer + " thinking...");
-                        selected = getRandomCardForHand(hands[nextPlayer]);
+                        selected = computerTrickingStrategy.getOptimalCard();
                         selected.removeFromHand(true);
                     }
                 }
@@ -962,10 +1136,11 @@ public class Pinochle extends CardGame {
                     delay(delayTime);
                     int trickWinPlayerIndex = checkWinner(nextPlayer);
                     transferCardsToWinner(trickWinPlayerIndex);
-
                     nextPlayer = trickWinPlayerIndex;
+                    computerTrickingStrategy.setLastPlayedCard(null);
                 } else {
                     nextPlayer = (nextPlayer + 1) % nbPlayers;
+                    computerTrickingStrategy.setLastPlayedCard(selected);
                 }
             }
         }
@@ -1030,7 +1205,7 @@ public class Pinochle extends CardGame {
         thinkingTime = Integer.parseInt(properties.getProperty("thinkingTime", "200"));
         delayTime = Integer.parseInt(properties.getProperty("delayTime", "50"));
         meldFactory = new MeldFactory();
-
+        cutThroatMode = Boolean.parseBoolean(properties.getProperty("mode.cutthroat"));
     }
 
 }
