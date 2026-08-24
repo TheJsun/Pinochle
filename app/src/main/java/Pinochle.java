@@ -44,13 +44,13 @@ public class Pinochle extends CardGame {
   private int currentBid = 0;
   private final Deck deck = new Deck(Suit.values(), Rank.values(), "cover");
   private final Location[] handLocations = {
-    new Location(350, 625),
     new Location(350, 75),
+    new Location(350, 625),
   };
 
   private final Location[] scoreLocations = {
-    new Location(575, 675),
     new Location(25, 25),
+    new Location(575, 675),
   };
   private final TextActor[] scoreActors = { null, null, null, null };
 
@@ -235,7 +235,8 @@ public class Pinochle extends CardGame {
       hands[i].sort(Hand.SortType.SUITPRIORITY, false);
     }
     // Set up human player for interaction
-    CardListener cardListener = new CardAdapter() { // Human Player plays card
+    CardListener cardListener = new CardAdapter() {
+      // Human Player plays card
       public void leftDoubleClicked(Card card) {
         if (
           !checkValidTrick(
@@ -1063,9 +1064,12 @@ public class Pinochle extends CardGame {
   }
 
   private void transferCardsToWinner(int trickWinPlayerIndex) {
+    int trickScore = calculateScore(playingArea.getCardList());
     for (Card card : playingArea.getCardList()) {
       trickWinningHands[trickWinPlayerIndex].insert(card, true);
     }
+    scores[trickWinPlayerIndex] += trickScore;
+    updateScore(trickWinPlayerIndex);
     playingArea.removeAll(true);
     RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
     delay(delayTime);
@@ -1080,29 +1084,27 @@ public class Pinochle extends CardGame {
     delay(delayTime);
   }
 
-  private void updateTrickScore() {
-    for (int i = 0; i < nbPlayers; i++) {
-      List<Card> cards = trickWinningHands[i].getCardList();
-      int score = 0;
-      for (Card card : cards) {
-        Rank rank = (Rank) card.getRank();
-        Suit suit = (Suit) card.getSuit();
-        boolean isNineCard =
-          rank.getRankCardValue() == Rank.NINE.getRankCardValue();
-        boolean isTrumpCard = suit.getSuitShortHand().equals(trumpSuit);
-        if (isNineCard && isTrumpCard) {
-          score += Rank.NINE_TRUMP;
-        } else {
-          score += rank.getScoreValue();
-        }
+  private int calculateScore(List<Card> cards) {
+    int score = 0;
+    for (Card card : cards) {
+      Rank rank = (Rank) card.getRank();
+      Suit suit = (Suit) card.getSuit();
+      boolean isNineCard =
+        rank.getRankCardValue() == Rank.NINE.getRankCardValue();
+      boolean isTrumpCard = suit.getSuitShortHand().equals(trumpSuit);
+      if (isNineCard && isTrumpCard) {
+        score += Rank.NINE_TRUMP;
+      } else {
+        score += rank.getScoreValue();
       }
+    }
+    return score;
+  }
 
-      scores[i] += score;
-      if (i == bidWinPlayerIndex) {
-        if (scores[i] < currentBid) {
-          scores[i] = 0;
-        }
-      }
+  private void resolveBidScore() {
+    if (scores[bidWinPlayerIndex] < currentBid) {
+      scores[bidWinPlayerIndex] = 0;
+      updateScore(bidWinPlayerIndex);
     }
   }
 
@@ -1340,7 +1342,7 @@ public class Pinochle extends CardGame {
       }
     }
 
-    updateTrickScore();
+    resolveBidScore();
   }
 
   private void setupPlayerAutoMovements() {
