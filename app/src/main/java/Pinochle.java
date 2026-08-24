@@ -1,8 +1,5 @@
-
-
 import ch.aplu.jcardgame.*;
 import ch.aplu.jgamegrid.*;
-
 import java.awt.*;
 import java.util.*;
 import java.util.List;
@@ -10,1210 +7,1417 @@ import java.util.stream.Collectors;
 
 @SuppressWarnings("serial")
 public class Pinochle extends CardGame {
-    private final Map<String, String> trumpImages = new HashMap<>(Map.of(
-            Suit.SPADES.getSuitShortHand(), "sprites/bigspade.gif",
-            Suit.CLUBS.getSuitShortHand(), "sprites/bigclub.gif",
-            Suit.DIAMONDS.getSuitShortHand(), "sprites/bigdiamond.gif",
-            Suit.HEARTS.getSuitShortHand(), "sprites/bigheart.gif"));
-    private String trumpSuit = null;
-    private MeldFactory meldFactory;
-    private MeldChecker meldChecker;
-    private boolean meldsAdditional = false;
-    private boolean ifSmartBids = false;
-    private boolean ifSmartTricks = false;
-    private BiddingStrategy computerBiddingStrat;
-    private TrickingStrategy computerTrickingStrategy;
 
-    static public final int seed = 30008;
-    static final Random random = new Random(seed);
-    private final Properties properties;
-    private final StringBuilder logResult = new StringBuilder();
-    private final List<List<String>> playerAutoMovements = new ArrayList<>();
+  private final Map<String, String> trumpImages = new HashMap<>(
+    Map.of(
+      Suit.SPADES.getSuitShortHand(),
+      "sprites/bigspade.gif",
+      Suit.CLUBS.getSuitShortHand(),
+      "sprites/bigclub.gif",
+      Suit.DIAMONDS.getSuitShortHand(),
+      "sprites/bigdiamond.gif",
+      Suit.HEARTS.getSuitShortHand(),
+      "sprites/bigheart.gif"
+    )
+  );
+  private String trumpSuit = null;
+  private MeldFactory meldFactory;
+  private MeldChecker meldChecker;
+  private boolean meldsAdditional = false;
+  private boolean ifSmartBids = false;
+  private boolean ifSmartTricks = false;
+  private BiddingStrategy computerBiddingStrat;
+  private TrickingStrategy computerTrickingStrategy;
 
+  public static final int seed = 30008;
+  static final Random random = new Random(seed);
+  private final Properties properties;
+  private final StringBuilder logResult = new StringBuilder();
+  private final List<List<String>> playerAutoMovements = new ArrayList<>();
 
-    private final String version = "1.0";
-    public final int nbPlayers = 2;
-    public final int nbStartCards = 12;
-    public final int nbEndCards = 24;
-    private final int handWidth = 400;
-    private final int trickWidth = 40;
-    private int currentBid = 0;
-    private final Deck deck = new Deck(Suit.values(), Rank.values(), "cover");
-    private final Location[] handLocations = {
-            new Location(350, 625),
-            new Location(350, 75),
+  private final String version = "1.0";
+  public final int nbPlayers = 2;
+  public final int nbStartCards = 12;
+  public final int nbEndCards = 24;
+  private final int handWidth = 400;
+  private final int trickWidth = 40;
+  private int currentBid = 0;
+  private final Deck deck = new Deck(Suit.values(), Rank.values(), "cover");
+  private final Location[] handLocations = {
+    new Location(350, 625),
+    new Location(350, 75),
+  };
+
+  private final Location[] scoreLocations = {
+    new Location(575, 675),
+    new Location(25, 25),
+  };
+  private final TextActor[] scoreActors = { null, null, null, null };
+
+  Font bigFont = new Font("Arial", Font.BOLD, 36);
+  Font smallFont = new Font("Arial", Font.BOLD, 18);
+
+  /**
+   * Bidding elements
+   */
+
+  private final GGButton bidSelectionActor = new GGButton(
+    "sprites/bid_10.gif",
+    false
+  );
+  private final GGButton bidConfirmActor = new GGButton(
+    "sprites/done30.gif",
+    false
+  );
+  private final GGButton bidPassActor = new GGButton(
+    "sprites/bid_pass.gif",
+    false
+  );
+  private TextActor playerBidActor = new TextActor(
+    "Bidding",
+    Color.white,
+    bgColor,
+    smallFont
+  );
+  private TextActor currentBidActor = new TextActor(
+    "Current Bid: ",
+    Color.white,
+    bgColor,
+    smallFont
+  );
+  private TextActor newBidActor = new TextActor(
+    "New Bid: ",
+    Color.white,
+    bgColor,
+    smallFont
+  );
+
+  private final Location bidSelectionLocation = new Location(600, 100);
+  private final Location bidConfirmLocation = new Location(660, 100);
+  private final Location bidPassLocation = new Location(630, 150);
+  private final Location playerBidLocation = new Location(550, 30);
+  private final Location currentBidLocation = new Location(550, 50);
+  private final Location newBidLocation = new Location(550, 75);
+
+  private boolean hasHumanBid = false;
+  private int humanBid = 0;
+  private final int BID_SELECTION_VALUE = 10;
+  private final int MAX_SINGLE_BID = 20;
+  private final int COMPUTER_PLAYER_INDEX = 0;
+  private final int HUMAN_PLAYER_INDEX = 1;
+  private boolean hasComputerPassed = false;
+  private boolean hasHumanPassed = false;
+  private int bidWinPlayerIndex = 0;
+  private final List<Integer> computerAutoBids = new ArrayList<>();
+  private final List<Integer> humanAutoBids = new ArrayList<>();
+  private int computerAutoBidIndex = 0;
+  private int humanAutoBidIndex = 0;
+
+  public static final String RANDOM_BID = "random";
+  public static final String COMPUTER_BID = "computer";
+  public static final String HUMAN_BID = "human";
+
+  /**
+   * Trump Elements
+   */
+  private final TextActor trumpInstructionActor = new TextActor(
+    "Trump Selection",
+    Color.white,
+    bgColor,
+    smallFont
+  );
+  private final GGButton clubTrumpActor = new GGButton(
+    "sprites/clubs_item.png",
+    false
+  );
+  private final GGButton spadeTrumpActor = new GGButton(
+    "sprites/spades_item.png",
+    false
+  );
+  private final GGButton diamondTrumpActor = new GGButton(
+    "sprites/diamonds_item.png",
+    false
+  );
+  private final GGButton heartTrumpActor = new GGButton(
+    "sprites/hearts_item.png",
+    false
+  );
+
+  private Actor trumpActor;
+
+  private final Location trumpInstructionLocation = new Location(550, 80);
+  private final Location clubTrumpLocation = new Location(580, 100);
+  private final Location spadeTrumpLocation = new Location(610, 100);
+  private final Location diamondTrumpLocation = new Location(640, 100);
+  private final Location heartTrumpLocation = new Location(670, 100);
+  private final Location trumpLocation = new Location(620, 120);
+
+  private final Location[] trickHandLocations = {
+    new Location(75, 350),
+    new Location(625, 350),
+  };
+
+  private final Location playingLocation = new Location(350, 350);
+  private final Location textLocation = new Location(350, 450);
+  private int thinkingTime = 2000;
+  private int delayTime = 600;
+  private Hand[] hands;
+  private Hand[] trickWinningHands;
+
+  public void setStatus(String string) {
+    setStatusText(string);
+  }
+
+  private int[] scores = new int[nbPlayers];
+
+  private int[] autoIndexHands = new int[nbPlayers];
+  private boolean isAuto = false;
+  private boolean cutThroatMode = false;
+  private Hand playingArea;
+  private Hand pack;
+  private Hand packCopy;
+
+  /**
+   * Score Section
+   */
+
+  private void initScore() {
+    for (int i = 0; i < nbPlayers; i++) {
+      // scores[i] = 0;
+      String text = "[" + String.valueOf(scores[i]) + "]";
+      scoreActors[i] = new TextActor(text, Color.WHITE, bgColor, bigFont);
+      addActor(scoreActors[i], scoreLocations[i]);
+    }
+  }
+
+  private void updateScore(int player) {
+    removeActor(scoreActors[player]);
+    int displayScore = Math.max(scores[player], 0);
+    String text = "P" + player + "[" + String.valueOf(displayScore) + "]";
+    scoreActors[player] = new TextActor(text, Color.WHITE, bgColor, bigFont);
+    addActor(scoreActors[player], scoreLocations[player]);
+  }
+
+  private void initScores() {
+    Arrays.fill(scores, 0);
+  }
+
+  /**
+   * Card Dealing
+   * @param list
+   * @return
+   */
+
+  private Card selected;
+  private Card drawnCard;
+
+  private void initGame() {
+    hands = new Hand[nbPlayers];
+    trickWinningHands = new Hand[nbPlayers];
+
+    for (int i = 0; i < nbPlayers; i++) {
+      hands[i] = new Hand(deck);
+      trickWinningHands[i] = new Hand(deck);
+    }
+    playingArea = new Hand(deck);
+
+    dealingOut(hands, nbPlayers, nbStartCards);
+    playingArea.setView(
+      this,
+      new RowLayout(
+        playingLocation,
+        (playingArea.getNumberOfCards() + 3) * trickWidth
+      )
+    );
+    playingArea.draw();
+
+    for (int i = 0; i < nbPlayers; i++) {
+      hands[i].sort(Hand.SortType.SUITPRIORITY, false);
+    }
+    // Set up human player for interaction
+    CardListener cardListener = new CardAdapter() { // Human Player plays card
+      public void leftDoubleClicked(Card card) {
+        if (
+          !checkValidTrick(
+            card,
+            hands[HUMAN_PLAYER_INDEX].getCardList(),
+            playingArea.getCardList()
+          )
+        ) {
+          setStatus(
+            "Card is not valid. Player needs to choose higher card of the same suit or trump suit"
+          );
+          return;
+        }
+        selected = card;
+        hands[HUMAN_PLAYER_INDEX].setTouchEnabled(false);
+      }
     };
+    hands[HUMAN_PLAYER_INDEX].addCardListener(cardListener);
 
-    private final Location[] scoreLocations = {
-            new Location(575, 675),
-            new Location(25, 25),
+    CardListener cutthroatListener = new CardAdapter() {
+      public void leftDoubleClicked(Card card) {
+        selected = card;
+        playingArea.setTouchEnabled(false);
+      }
     };
-    private final TextActor[] scoreActors = {null, null, null, null};
+    playingArea.addCardListener(cutthroatListener);
 
-    Font bigFont = new Font("Arial", Font.BOLD, 36);
-    Font smallFont = new Font("Arial", Font.BOLD, 18);
-
-    /**
-     * Bidding elements
-     */
-
-    private final GGButton bidSelectionActor = new GGButton("sprites/bid_10.gif", false);
-    private final GGButton bidConfirmActor = new GGButton("sprites/done30.gif", false);
-    private final GGButton bidPassActor = new GGButton("sprites/bid_pass.gif", false);
-    private TextActor playerBidActor = new TextActor("Bidding", Color.white, bgColor, smallFont);
-    private TextActor currentBidActor = new TextActor("Current Bid: ", Color.white, bgColor, smallFont);
-    private TextActor newBidActor = new TextActor("New Bid: ", Color.white, bgColor, smallFont);
-
-    private final Location bidSelectionLocation = new Location(600, 100);
-    private final Location bidConfirmLocation = new Location(660, 100);
-    private final Location bidPassLocation = new Location(630, 150);
-    private final Location playerBidLocation = new Location(550, 30);
-    private final Location currentBidLocation = new Location(550, 50);
-    private final Location newBidLocation = new Location(550, 75);
-
-    private boolean hasHumanBid = false;
-    private int humanBid = 0;
-    private final int BID_SELECTION_VALUE = 10;
-    private final int MAX_SINGLE_BID = 20;
-    private final int COMPUTER_PLAYER_INDEX = 0;
-    private final int HUMAN_PLAYER_INDEX = 1;
-    private boolean hasComputerPassed = false;
-    private boolean hasHumanPassed = false;
-    private int bidWinPlayerIndex = 0;
-    private final List<Integer> computerAutoBids = new ArrayList<>();
-    private final List<Integer> humanAutoBids = new ArrayList<>();
-    private int computerAutoBidIndex = 0;
-    private int humanAutoBidIndex = 0;
-
-    public static final String RANDOM_BID = "random";
-    public static final String COMPUTER_BID = "computer";
-    public static final String HUMAN_BID = "human";
-
-    /**
-     * Trump Elements
-     */
-    private final TextActor trumpInstructionActor = new TextActor("Trump Selection", Color.white, bgColor, smallFont);
-    private final GGButton clubTrumpActor = new GGButton("sprites/clubs_item.png", false);
-    private final GGButton spadeTrumpActor = new GGButton("sprites/spades_item.png", false);
-    private final GGButton diamondTrumpActor = new GGButton("sprites/diamonds_item.png", false);
-    private final GGButton heartTrumpActor = new GGButton("sprites/hearts_item.png", false);
-
-    private Actor trumpActor;
-
-    private final Location trumpInstructionLocation = new Location(550, 80);
-    private final Location clubTrumpLocation = new Location(580, 100);
-    private final Location spadeTrumpLocation = new Location(610, 100);
-    private final Location diamondTrumpLocation = new Location(640, 100);
-    private final Location heartTrumpLocation = new Location(670, 100);
-    private final Location trumpLocation = new Location(620, 120);
-
-    private final Location[] trickHandLocations = {
-            new Location(75, 350),
-            new Location(625, 350)
-    };
-
-
-    private final Location playingLocation = new Location(350, 350);
-    private final Location textLocation = new Location(350, 450);
-    private int thinkingTime = 2000;
-    private int delayTime = 600;
-    private Hand[] hands;
-    private Hand[] trickWinningHands;
-
-    public void setStatus(String string) {
-        setStatusText(string);
-
+    // graphics
+    RowLayout[] layouts = new RowLayout[nbPlayers];
+    for (int i = 0; i < nbPlayers; i++) {
+      layouts[i] = new RowLayout(handLocations[i], handWidth);
+      layouts[i].setRotationAngle(180 * i);
+      hands[i].setView(this, layouts[i]);
+      hands[i].setTargetArea(new TargetArea(playingLocation));
+      hands[i].draw();
     }
 
-    private int[] scores = new int[nbPlayers];
+    RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
+    for (int i = 0; i < nbPlayers; i++) {
+      trickHandLayouts[i] = new RowLayout(trickHandLocations[i], handWidth);
+      trickHandLayouts[i].setRotationAngle(90 + 180 * i);
+      trickWinningHands[i].setView(this, trickHandLayouts[i]);
+      trickWinningHands[i].draw();
+    }
+  }
 
-    private int[] autoIndexHands = new int[nbPlayers];
-    private boolean isAuto = false;
-    private boolean cutThroatMode = false;
-    private Hand playingArea;
-    private Hand pack;
-    private Hand packCopy;
+  // return random Card from ArrayList
+  public static Card randomCard(ArrayList<Card> list) {
+    int x = random.nextInt(list.size());
+    return list.get(x);
+  }
 
-    /**
-     * Score Section
-     */
+  private String getCardName(Card card) {
+    Suit suit = (Suit) card.getSuit();
+    Rank rank = (Rank) card.getRank();
+    return rank.getRankCardValue() + suit.getSuitShortHand();
+  }
 
-    private void initScore() {
-        for (int i = 0; i < nbPlayers; i++) {
-            // scores[i] = 0;
-            String text = "[" + String.valueOf(scores[i]) + "]";
-            scoreActors[i] = new TextActor(text, Color.WHITE, bgColor, bigFont);
-            addActor(scoreActors[i], scoreLocations[i]);
+  public Card getRandomCardForHand(Hand hand) {
+    List<Card> existingCards = playingArea.getCardList();
+    if (existingCards.isEmpty()) {
+      int x = random.nextInt(hand.getCardList().size());
+      return hand.getCardList().get(x);
+    }
+
+    delay(thinkingTime);
+    Card existingCard = existingCards.get(0);
+    Card higherCard = getHigherCardFromList(existingCard, hand.getCardList());
+    if (higherCard != null) {
+      return higherCard;
+    }
+
+    Card trumpCard = getTrumpCard(hand.getCardList());
+    if (trumpCard != null) {
+      return trumpCard;
+    }
+
+    int x = random.nextInt(hand.getCardList().size());
+    return hand.getCardList().get(x);
+  }
+
+  private Rank getRankFromString(String cardName) {
+    String rankString = cardName.substring(0, cardName.length() - 1);
+    Integer rankValue = Integer.parseInt(rankString);
+
+    for (Rank rank : Rank.values()) {
+      if (rank.getShortHandValue() == rankValue) {
+        return rank;
+      }
+    }
+
+    return Rank.ACE;
+  }
+
+  private Suit getSuitFromString(String cardName) {
+    String rankString = cardName.substring(0, cardName.length() - 1);
+    String suitString = cardName.substring(
+      cardName.length() - 1,
+      cardName.length()
+    );
+    Integer rankValue = Integer.parseInt(rankString);
+
+    for (Suit suit : Suit.values()) {
+      if (suit.getSuitShortHand().equals(suitString)) {
+        return suit;
+      }
+    }
+    return Suit.CLUBS;
+  }
+
+  private Card getCardFromList(List<Card> cards, String cardName) {
+    Rank existingRank = getRankFromString(cardName);
+    Suit existingSuit = getSuitFromString(cardName);
+    for (Card card : cards) {
+      Suit suit = (Suit) card.getSuit();
+      Rank rank = (Rank) card.getRank();
+      if (
+        suit.getSuitShortHand().equals(existingSuit.getSuitShortHand()) &&
+        rank.getRankCardValue() == existingRank.getRankCardValue()
+      ) {
+        return card;
+      }
+    }
+    return null;
+  }
+
+  private Card applyAutoMovement(Hand hand, String nextMovement) {
+    if (hand.isEmpty()) return null;
+    String[] cardStrings = nextMovement.split("-");
+    String cardDealtString = cardStrings[0];
+    if (nextMovement.isEmpty()) {
+      return null;
+    }
+    Card dealt = getCardFromList(hand.getCardList(), cardDealtString);
+    if (dealt == null) {
+      System.err.println(
+        "cannot draw card: " +
+          cardDealtString +
+          " - hand: " +
+          hand.getCardList()
+      );
+    }
+
+    return dealt;
+  }
+
+  private void addStockpileCards(
+    Hand[] hands,
+    int nbPlayers,
+    int nbCardsPerPlayer
+  ) {
+    int maxCardsNeeded = 0;
+    for (int i = 0; i < nbPlayers; i++) {
+      int cardsNeeded = nbCardsPerPlayer - hands[i].getNumberOfCards();
+      if (cardsNeeded > maxCardsNeeded) {
+        maxCardsNeeded = cardsNeeded;
+      }
+    }
+
+    for (int j = 0; j < maxCardsNeeded; j++) {
+      for (int i = 0; i < nbPlayers; i++) {
+        if (hands[i].getNumberOfCards() >= nbCardsPerPlayer) continue;
+        if (pack.isEmpty()) return;
+
+        Card dealt = randomCard(pack.getCardList());
+        dealt.removeFromHand(true);
+        hands[i].insert(dealt, true);
+      }
+    }
+  }
+
+  private void simulateExtraCardDistribution() {
+    for (int i = 0; i < nbPlayers; i++) {
+      String extraCardsKey = "players." + i + ".extra_cards";
+      String extraCardsValue = properties.getProperty(extraCardsKey);
+
+      String[] extraCards = extraCardsValue.split(",");
+      for (String extraCard : extraCards) {
+        if (extraCard.length() <= 1) {
+          continue;
         }
-    }
-
-    private void updateScore(int player) {
-        removeActor(scoreActors[player]);
-        int displayScore = Math.max(scores[player], 0);
-        String text = "P" + player + "[" + String.valueOf(displayScore) + "]";
-        scoreActors[player] = new TextActor(text, Color.WHITE, bgColor, bigFont);
-        addActor(scoreActors[player], scoreLocations[player]);
-    }
-
-    private void initScores() {
-        Arrays.fill(scores, 0);
-    }
-
-
-
-    /**
-     * Card Dealing
-     * @param list
-     * @return
-     */
-
-
-    private Card selected;
-    private Card drawnCard;
-
-    private void initGame() {
-        hands = new Hand[nbPlayers];
-        trickWinningHands = new Hand[nbPlayers];
-
-        for (int i = 0; i < nbPlayers; i++) {
-            hands[i] = new Hand(deck);
-            trickWinningHands[i] = new Hand(deck);
+        Card card = getCardFromList(pack.getCardList(), extraCard);
+        if (card != null) {
+          card.removeFromHand(false);
+          hands[i].insert(card, false);
         }
-        playingArea = new Hand(deck);
+      }
+    }
+  }
 
-        dealingOut(hands, nbPlayers, nbStartCards);
-        playingArea.setView(this, new RowLayout(playingLocation, (playingArea.getNumberOfCards() + 3) * trickWidth));
-        playingArea.draw();
-
-        for (int i = 0; i < nbPlayers; i++) {
-            hands[i].sort(Hand.SortType.SUITPRIORITY, false);
-        }
-        // Set up human player for interaction
-        CardListener cardListener = new CardAdapter()  // Human Player plays card
-        {
-            public void leftDoubleClicked(Card card) {
-                if (!checkValidTrick(card, hands[HUMAN_PLAYER_INDEX].getCardList(), playingArea.getCardList())) {
-                    setStatus("Card is not valid. Player needs to choose higher card of the same suit or trump suit");
-                    return;
-                }
-                selected = card;
-                hands[HUMAN_PLAYER_INDEX].setTouchEnabled(false);
-            }
-        };
-        hands[HUMAN_PLAYER_INDEX].addCardListener(cardListener);
-
-        CardListener cutthroatListener = new CardAdapter() {
-            public void leftDoubleClicked(Card card) {
-                selected = card;
-                playingArea.setTouchEnabled(false);
-            }
-        };
-        playingArea.addCardListener(cutthroatListener);
-
-
-        // graphics
-        RowLayout[] layouts = new RowLayout[nbPlayers];
-        for (int i = 0; i < nbPlayers; i++) {
-            layouts[i] = new RowLayout(handLocations[i], handWidth);
-            layouts[i].setRotationAngle(180 * i);
-            hands[i].setView(this, layouts[i]);
-            hands[i].setTargetArea(new TargetArea(playingLocation));
-            hands[i].draw();
-        }
-
-        RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
-        for (int i = 0; i < nbPlayers; i++) {
-            trickHandLayouts[i] = new RowLayout(trickHandLocations[i], handWidth);
-            trickHandLayouts[i].setRotationAngle(90 + 180 * i);
-            trickWinningHands[i].setView(this, trickHandLayouts[i]);
-            trickWinningHands[i].draw();
-        }
+  private void replaceHand(Hand hand, int playerIndex) {
+    for (int i = hand.getNumberOfCards() - 1; i >= 0; i--) {
+      hand.remove(i, false);
     }
 
+    String finalCardsKey = "players." + playerIndex + ".final_cards";
+    String finalCardsValue = properties.getProperty(finalCardsKey);
+    String[] finalCards = finalCardsValue.split(",");
 
-    // return random Card from ArrayList
-    public static Card randomCard(ArrayList<Card> list) {
-        int x = random.nextInt(list.size());
-        return list.get(x);
+    for (String finalCard : finalCards) {
+      if (finalCard.length() <= 1) {
+        continue;
+      }
+      Card card = getCardFromList(packCopy.getCardList(), finalCard);
+      if (card != null) {
+        card.removeFromHand(false);
+        hand.insert(card, false);
+      } else {
+        System.out.println("inserting failed");
+      }
     }
+  }
 
-    private String getCardName(Card card) {
-        Suit suit = (Suit) card.getSuit();
-        Rank rank = (Rank) card.getRank();
-        return rank.getRankCardValue() + suit.getSuitShortHand();
-    }
+  private void dealingOut(Hand[] hands, int nbPlayers, int nbCardsPerPlayer) {
+    pack = deck.toHand(false);
+    packCopy = deck.toHand(false);
 
-    public Card getRandomCardForHand(Hand hand) {
-        List<Card> existingCards = playingArea.getCardList();
-        if (existingCards.isEmpty()) {
-            int x = random.nextInt(hand.getCardList().size());
-            return hand.getCardList().get(x);
+    for (int i = 0; i < nbPlayers; i++) {
+      String initialCardsKey = "players." + i + ".initialcards";
+      String initialCardsValue = properties.getProperty(initialCardsKey);
+
+      if (initialCardsValue == null) {
+        continue;
+      }
+      String[] initialCards = initialCardsValue.split(",");
+      for (String initialCard : initialCards) {
+        if (initialCard.length() <= 1) {
+          continue;
         }
+        Card card = getCardFromList(pack.getCardList(), initialCard);
+        if (card != null) {
+          card.removeFromHand(false);
+          hands[i].insert(card, false);
+        }
+      }
+    }
+
+    for (int i = 0; i < nbPlayers; i++) {
+      int cardsToDealt = nbCardsPerPlayer - hands[i].getNumberOfCards();
+      for (int j = 0; j < cardsToDealt; j++) {
+        if (pack.isEmpty()) return;
+        Card dealt = randomCard(pack.getCardList());
+        dealt.removeFromHand(false);
+        hands[i].insert(dealt, false);
+      }
+    }
+  }
+
+  /**
+   * Bid Section
+   */
+
+  private void initBids() {
+    addActor(bidSelectionActor, bidSelectionLocation);
+    addActor(bidConfirmActor, bidConfirmLocation);
+    addActor(bidPassActor, bidPassLocation);
+
+    addActor(playerBidActor, playerBidLocation);
+    addActor(currentBidActor, currentBidLocation);
+    addActor(newBidActor, newBidLocation);
+
+    setActorOnTop(bidSelectionActor);
+    setActorOnTop(bidConfirmActor);
+    setActorOnTop(bidPassActor);
+
+    bidSelectionActor.setActEnabled(false);
+    bidConfirmActor.setActEnabled(false);
+    bidPassActor.setActEnabled(false);
+
+    hasComputerPassed = false;
+
+    System.out.println("init bids");
+    bidSelectionActor.addButtonListener(
+      new GGButtonListener() {
+        @Override
+        public void buttonPressed(GGButton ggButton) {
+          hasHumanBid = false;
+
+          if (humanBid >= MAX_SINGLE_BID) {
+            bidSelectionActor.setActEnabled(false);
+            setStatus("Maximum amount of a single bid reached");
+          } else {
+            humanBid += BID_SELECTION_VALUE;
+          }
+          updateBidText(HUMAN_PLAYER_INDEX, humanBid + currentBid);
+        }
+
+        @Override
+        public void buttonReleased(GGButton ggButton) {}
+
+        @Override
+        public void buttonClicked(GGButton ggButton) {}
+      }
+    );
+
+    bidConfirmActor.addButtonListener(
+      new GGButtonListener() {
+        @Override
+        public void buttonPressed(GGButton ggButton) {
+          currentBid = currentBid + humanBid;
+          hasHumanBid = true;
+          humanBid = 0;
+          updateBidText(HUMAN_PLAYER_INDEX, currentBid);
+          setStatus("");
+        }
+
+        @Override
+        public void buttonReleased(GGButton ggButton) {}
+
+        @Override
+        public void buttonClicked(GGButton ggButton) {}
+      }
+    );
+
+    bidPassActor.addButtonListener(
+      new GGButtonListener() {
+        @Override
+        public void buttonPressed(GGButton ggButton) {
+          updateBidText(HUMAN_PLAYER_INDEX, 0);
+          humanBid = 0;
+          hasHumanPassed = true;
+          setStatus("");
+        }
+
+        @Override
+        public void buttonReleased(GGButton ggButton) {}
+
+        @Override
+        public void buttonClicked(GGButton ggButton) {}
+      }
+    );
+  }
+
+  private void removeBids() {
+    removeActor(bidSelectionActor);
+    removeActor(bidConfirmActor);
+    removeActor(bidPassActor);
+
+    removeActor(newBidActor);
+  }
+
+  private void removeBidText() {
+    removeActor(currentBidActor);
+    removeActor(newBidActor);
+    removeActor(playerBidActor);
+  }
+
+  private void updateBidText(int playerIndex, int newBid) {
+    String playerBidString = "";
+    switch (playerIndex) {
+      case -1:
+        playerBidString = "Bid";
+        break;
+      case 0:
+        playerBidString = "Computer Bid";
+        break;
+      case 1:
+        playerBidString = "Human Bid";
+        break;
+    }
+
+    removeBidText();
+    currentBidActor = new TextActor(
+      "Current Bid: " + currentBid,
+      Color.WHITE,
+      bgColor,
+      smallFont
+    );
+    addActor(currentBidActor, currentBidLocation);
+
+    String newBidString = newBid == 0 ? "" : String.valueOf(newBid);
+    newBidActor = new TextActor(
+      "New Bid: " + newBidString,
+      Color.WHITE,
+      bgColor,
+      smallFont
+    );
+    addActor(newBidActor, newBidLocation);
+
+    playerBidActor = new TextActor(
+      playerBidString,
+      Color.WHITE,
+      bgColor,
+      smallFont
+    );
+    addActor(playerBidActor, playerBidLocation);
+
+    delay(delayTime);
+  }
+
+  private void displayBidButtons(boolean isShown) {
+    bidSelectionActor.setActEnabled(isShown);
+    bidConfirmActor.setActEnabled(isShown);
+    bidPassActor.setActEnabled(isShown);
+  }
+
+  private void askForBidForPlayerIndex(int playerIndex) {
+    if (playerIndex == COMPUTER_PLAYER_INDEX) {
+      if (ifSmartBids) {
+        Hand hand = hands[COMPUTER_PLAYER_INDEX];
+        int bidVal = computerBiddingStrat.getBid(
+          hand,
+          currentBid,
+          meldFactory,
+          meldsAdditional
+        );
+        int oldBid = currentBid;
+        currentBid = bidVal;
+
+        updateBidText(playerIndex, currentBid);
+        delay(thinkingTime);
+
+        if (oldBid - currentBid == 0) {
+          hasComputerPassed = true;
+          hasHumanBid = false;
+          return;
+        }
+
+        updateBidText(playerIndex, 0);
+        hasHumanBid = false;
+      } else {
+        Hand hand = hands[HUMAN_PLAYER_INDEX];
+        int bidValue = computerBiddingStrat.getBid(
+          hand,
+          currentBid,
+          meldFactory,
+          meldsAdditional
+        );
+
+        updateBidText(playerIndex, currentBid + bidValue);
 
         delay(thinkingTime);
-        Card existingCard = existingCards.get(0);
-        Card higherCard = getHigherCardFromList(existingCard, hand.getCardList());
-        if (higherCard != null) {
-            return higherCard;
+        if (bidValue == 0) {
+          hasComputerPassed = true;
+          hasHumanBid = false;
+          return;
         }
 
-        Card trumpCard = getTrumpCard(hand.getCardList());
-        if (trumpCard != null) {
-            return trumpCard;
+        currentBid += bidValue;
+        updateBidText(playerIndex, 0);
+        hasHumanBid = false;
+      }
+    } else {
+      displayBidButtons(true);
+      updateBidText(playerIndex, 0);
+      if (
+        isAuto &&
+        humanAutoBids != null &&
+        humanAutoBidIndex < humanAutoBids.size()
+      ) {
+        humanBid = humanAutoBids.get(humanAutoBidIndex);
+        currentBid = currentBid + humanBid;
+        humanAutoBidIndex++;
+        if (humanBid == 0) {
+          hasHumanPassed = true;
         }
+        updateBidText(HUMAN_PLAYER_INDEX, currentBid);
+      } else {
+        while (!hasHumanBid && !hasHumanPassed) delay(delayTime);
+      }
+      hasHumanBid = true;
+    }
+  }
 
-        int x = random.nextInt(hand.getCardList().size());
-        return hand.getCardList().get(x);
+  private void askForBid() {
+    initBids();
+    displayBidButtons(false);
+    String bidOrder = properties.getProperty("players.bid_first", "random");
+    String player0Bids = properties.getProperty("players.0.bids", "");
+    String player1Bids = properties.getProperty("players.1.bids", "");
+    meldsAdditional = Boolean.parseBoolean(
+      properties.getProperty("melds.additional", "false")
+    );
+    ifSmartBids = Boolean.parseBoolean(
+      properties.getProperty("players.0.smartbids", "false")
+    );
+
+    if (player0Bids != null) {
+      if (!player0Bids.isEmpty()) {
+        List<String> bidStrings = Arrays.asList(player0Bids.split(","));
+        computerAutoBids.addAll(
+          bidStrings.stream().map(Integer::parseInt).toList()
+        );
+      }
     }
 
-    private Rank getRankFromString(String cardName) {
-        String rankString = cardName.substring(0, cardName.length() - 1);
-        Integer rankValue = Integer.parseInt(rankString);
-
-        for (Rank rank : Rank.values()) {
-            if (rank.getShortHandValue() == rankValue) {
-                return rank;
-            }
-        }
-
-        return Rank.ACE;
+    if (player1Bids != null) {
+      if (!player1Bids.isEmpty()) {
+        List<String> bidStrings = Arrays.asList(player1Bids.split(","));
+        humanAutoBids.addAll(
+          bidStrings.stream().map(Integer::parseInt).toList()
+        );
+      }
     }
 
-    private Suit getSuitFromString(String cardName) {
-        String rankString = cardName.substring(0, cardName.length() - 1);
-        String suitString = cardName.substring(cardName.length() - 1, cardName.length());
-        Integer rankValue = Integer.parseInt(rankString);
-
-        for (Suit suit : Suit.values()) {
-            if (suit.getSuitShortHand().equals(suitString)) {
-                return suit;
-            }
-        }
-        return Suit.CLUBS;
+    if (ifSmartBids) {
+      computerBiddingStrat = new SmartBiddingStrategy();
+    } else {
+      computerBiddingStrat = new NaiveBiddingStrategy(computerAutoBids, isAuto);
     }
 
+    boolean isContinueBidding = true;
+    updateBidText(-1, 0);
+    Random rand = new Random(1);
+    int playerIndex = switch (bidOrder) {
+      case RANDOM_BID -> rand.nextInt(nbPlayers);
+      case COMPUTER_BID -> COMPUTER_PLAYER_INDEX;
+      case HUMAN_BID -> HUMAN_PLAYER_INDEX;
+      default -> COMPUTER_PLAYER_INDEX;
+    };
 
-    private Card getCardFromList(List<Card> cards, String cardName) {
-        Rank existingRank = getRankFromString(cardName);
-        Suit existingSuit = getSuitFromString(cardName);
-        for (Card card : cards) {
-            Suit suit = (Suit) card.getSuit();
-            Rank rank = (Rank) card.getRank();
-            if (suit.getSuitShortHand().equals(existingSuit.getSuitShortHand())
-                    && rank.getRankCardValue() == existingRank.getRankCardValue()) {
-                return card;
-            }
+    do {
+      for (int i = 0; i < nbPlayers; i++) {
+        askForBidForPlayerIndex(playerIndex);
+        playerIndex = (playerIndex + 1) % nbPlayers;
+        isContinueBidding = !hasHumanPassed && !hasComputerPassed;
+        if (!isContinueBidding) {
+          bidWinPlayerIndex = playerIndex;
+          break;
         }
-        return null;
+      }
+    } while (isContinueBidding);
+
+    removeBids();
+    updateBidResult();
+    addBidInfoToLog();
+  }
+
+  private void updateTrumpActor() {
+    String trumpImage = trumpImages.get(trumpSuit);
+    trumpActor = new Actor(trumpImage);
+    addActor(trumpActor, trumpLocation);
+  }
+
+  private void askForTrumpCard() {
+    if (isAuto) {
+      trumpSuit = properties.getProperty("players.trump", "C");
+      updateTrumpActor();
+      return;
     }
 
-    private Card applyAutoMovement(Hand hand, String nextMovement) {
-        if (hand.isEmpty()) return null;
-        String[] cardStrings = nextMovement.split("-");
-        String cardDealtString = cardStrings[0];
-        if (nextMovement.isEmpty()) {
-            return null;
-        }
-        Card dealt = getCardFromList(hand.getCardList(), cardDealtString);
-        if (dealt == null) {
-            System.err.println("cannot draw card: " + cardDealtString + " - hand: " + hand.getCardList());
-        }
+    addActor(trumpInstructionActor, trumpInstructionLocation);
+    if (bidWinPlayerIndex == COMPUTER_PLAYER_INDEX) {
+      if (ifSmartBids) {
+        //pick majority suit as trump suit
+        Hand hand = hands[COMPUTER_PLAYER_INDEX];
+        List<Card> computerCardHand = hand.getCardList();
 
-        return dealt;
-    }
+        int maxNumCardPerSuit = 0;
+        String majoritySuit = (
+          (Suit) computerCardHand.get(0).getSuit()
+        ).getSuitShortHand();
+        HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
 
-    private void addStockpileCards(Hand[] hands, int nbPlayers, int nbCardsPerPlayer){
-        int maxCardsNeeded = 0;
-        for (int i = 0; i < nbPlayers; i++) {
-            int cardsNeeded = nbCardsPerPlayer - hands[i].getNumberOfCards();
-            if (cardsNeeded > maxCardsNeeded) {
-                maxCardsNeeded = cardsNeeded;
-            }
+        for (Card card : computerCardHand) {
+          String suit = ((Suit) card.getSuit()).getSuitShortHand();
+          cardsBySuit.putIfAbsent(suit, new ArrayList<>());
+          cardsBySuit.get(suit).add(card);
         }
 
-        for (int j = 0; j < maxCardsNeeded; j++) {
-            for (int i = 0; i < nbPlayers; i++) {
-                if (hands[i].getNumberOfCards() >= nbCardsPerPlayer) continue;
-                if (pack.isEmpty()) return;
-
-                Card dealt = randomCard(pack.getCardList());
-                dealt.removeFromHand(true);
-                hands[i].insert(dealt, true);
-            }
-        }
-    }
-
-    private void simulateExtraCardDistribution(){
-        for (int i = 0; i < nbPlayers; i++) {
-            String extraCardsKey = "players." + i + ".extra_cards";
-            String extraCardsValue = properties.getProperty(extraCardsKey);
-
-            String[] extraCards = extraCardsValue.split(",");
-            for (String extraCard : extraCards) {
-                if (extraCard.length() <= 1) {
-                    continue;
-                }
-                Card card = getCardFromList(pack.getCardList(), extraCard);
-                if (card != null) {
-                    card.removeFromHand(false);
-                    hands[i].insert(card, false);
-                }
-            }
-        }
-    }
-
-
-
-    private void replaceHand(Hand hand, int playerIndex){
-        for (int i = hand.getNumberOfCards() - 1; i >= 0; i--) {
-            hand.remove(i, false);
+        for (String suit : cardsBySuit.keySet()) {
+          if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
+            maxNumCardPerSuit = cardsBySuit.get(suit).size();
+            majoritySuit = suit;
+          }
         }
 
-        String finalCardsKey = "players." + playerIndex + ".final_cards";
-        String finalCardsValue = properties.getProperty(finalCardsKey);
-        String[] finalCards = finalCardsValue.split(",");
+        trumpSuit = majoritySuit;
+      } else {
+        Suit selectedTrumpSuit = Arrays.stream(Suit.values()).findAny().get();
+        trumpSuit = selectedTrumpSuit.getSuitShortHand();
+      }
+    } else {
+      addActor(clubTrumpActor, clubTrumpLocation);
+      addActor(spadeTrumpActor, spadeTrumpLocation);
+      addActor(heartTrumpActor, heartTrumpLocation);
+      addActor(diamondTrumpActor, diamondTrumpLocation);
 
-        for (String finalCard : finalCards) {
-            if (finalCard.length() <= 1) {
-                continue;
-            }
-            Card card = getCardFromList(packCopy.getCardList(), finalCard);
-            if (card != null) {
-                card.removeFromHand(false);
-                hand.insert(card, false);
-            } else {
-                System.out.println("inserting failed");
-            }
-        }
-    }
-
-    private void dealingOut(Hand[] hands, int nbPlayers, int nbCardsPerPlayer) {
-        pack = deck.toHand(false);
-        packCopy = deck.toHand(false);
-
-        for (int i = 0; i < nbPlayers; i++) {
-            String initialCardsKey = "players." + i + ".initialcards";
-            String initialCardsValue = properties.getProperty(initialCardsKey);
-
-            if (initialCardsValue == null) {
-                continue;
-            }
-            String[] initialCards = initialCardsValue.split(",");
-            for (String initialCard : initialCards) {
-                if (initialCard.length() <= 1) {
-                    continue;
-                }
-                Card card = getCardFromList(pack.getCardList(), initialCard);
-                if (card != null) {
-                    card.removeFromHand(false);
-                    hands[i].insert(card, false);
-                }
-            }
+      GGButtonListener buttonListener = new GGButtonListener() {
+        @Override
+        public void buttonPressed(GGButton ggButton) {
+          if (ggButton.equals(clubTrumpActor)) {
+            trumpSuit = Suit.CLUBS.getSuitShortHand();
+          } else if (ggButton.equals(spadeTrumpActor)) {
+            trumpSuit = Suit.SPADES.getSuitShortHand();
+          } else if (ggButton.equals(heartTrumpActor)) {
+            trumpSuit = Suit.HEARTS.getSuitShortHand();
+          } else if (ggButton.equals(diamondTrumpActor)) {
+            trumpSuit = Suit.DIAMONDS.getSuitShortHand();
+          }
         }
 
-        for (int i = 0; i < nbPlayers; i++) {
-            int cardsToDealt = nbCardsPerPlayer - hands[i].getNumberOfCards();
-            for (int j = 0; j < cardsToDealt; j++) {
-                if (pack.isEmpty()) return;
-                Card dealt = randomCard(pack.getCardList());
-                dealt.removeFromHand(false);
-                hands[i].insert(dealt, false);
-            }
-        }
+        @Override
+        public void buttonReleased(GGButton ggButton) {}
+
+        @Override
+        public void buttonClicked(GGButton ggButton) {}
+      };
+
+      clubTrumpActor.addButtonListener(buttonListener);
+      spadeTrumpActor.addButtonListener(buttonListener);
+      heartTrumpActor.addButtonListener(buttonListener);
+      diamondTrumpActor.addButtonListener(buttonListener);
+
+      while (trumpSuit == null) delay(delayTime);
+    }
+    removeActor(clubTrumpActor);
+    removeActor(spadeTrumpActor);
+    removeActor(heartTrumpActor);
+    removeActor(diamondTrumpActor);
+    updateTrumpActor();
+  }
+
+  private void updateBidResult() {
+    removeActor(playerBidActor);
+    removeActor(currentBidActor);
+
+    currentBidActor = new TextActor(
+      "Current Bid: " + currentBid,
+      Color.WHITE,
+      bgColor,
+      smallFont
+    );
+    addActor(currentBidActor, currentBidLocation);
+
+    String playerBidString =
+      bidWinPlayerIndex == COMPUTER_PLAYER_INDEX ? "Computer Win" : "Human Win";
+    playerBidActor = new TextActor(
+      playerBidString,
+      Color.WHITE,
+      bgColor,
+      smallFont
+    );
+    addActor(playerBidActor, playerBidLocation);
+  }
+
+  /**
+   * Logging Logic
+   * @param player
+   * @param card
+   */
+
+  private void addCardPlayedToLog(int player, Card card) {
+    logResult.append("P" + player + "-");
+
+    Rank cardRank = (Rank) card.getRank();
+    Suit cardSuit = (Suit) card.getSuit();
+    logResult.append(cardRank.getCardLog() + cardSuit.getSuitShortHand());
+
+    logResult.append(",");
+  }
+
+  private void addBidInfoToLog() {
+    logResult.append("Bid:" + bidWinPlayerIndex + "-" + currentBid + "\n");
+  }
+
+  private void addTrumpInfoToLog() {
+    logResult.append("Trump: " + trumpSuit + "\n");
+    logResult.append("Melding Scores: " + scores[0] + "-" + scores[1] + "\n");
+  }
+
+  private void addRoundInfoToLog(int roundNumber) {
+    logResult.append("\n");
+    logResult.append("Round" + roundNumber + ":");
+  }
+
+  private void addPlayerCardsToLog() {
+    logResult.append("Initial Cards:");
+    for (int i = 0; i < nbPlayers; i++) {
+      logResult.append("P" + i + "-");
+      logResult.append(convertCardListoString(hands[i]));
+    }
+  }
+
+  private String convertCardListoString(Hand hand) {
+    StringBuilder sb = new StringBuilder();
+    sb.append(
+      hand
+        .getCardList()
+        .stream()
+        .map(card -> {
+          Rank rank = (Rank) card.getRank();
+          Suit suit = (Suit) card.getSuit();
+          return rank.getCardLog() + suit.getSuitShortHand();
+        })
+        .collect(Collectors.joining(","))
+    );
+    sb.append("-");
+    return sb.toString();
+  }
+
+  private void addEndOfGameToLog(List<Integer> winners) {
+    logResult.append("\n");
+    logResult.append("Trick Winning: ");
+    for (int i = 0; i < nbPlayers; i++) {
+      logResult.append("P" + i + ":");
+      logResult.append(convertCardListoString(trickWinningHands[i]));
+    }
+    logResult.append("\n");
+    logResult.append("Final Score: ");
+    for (int i = 0; i < scores.length; i++) {
+      logResult.append(scores[i] + ",");
+    }
+    logResult.append("\n");
+    logResult.append(
+      "Winners: " +
+        String.join(
+          ", ",
+          winners.stream().map(String::valueOf).collect(Collectors.toList())
+        )
+    );
+  }
+
+  /**
+   * Check Trick Taking logic
+   * @param card1
+   * @param card2
+   * @return
+   */
+
+  private boolean isSameSuit(Card card1, Card card2) {
+    Suit card1Suit = (Suit) card1.getSuit();
+    Suit card2Suit = (Suit) card2.getSuit();
+    return card1Suit.getSuitShortHand().equals(card2Suit.getSuitShortHand());
+  }
+
+  private boolean isHigherRank(Card card1, Card card2) {
+    Rank card2Rank = (Rank) card2.getRank();
+    Rank card1Rank = (Rank) card1.getRank();
+    return card1Rank.getRankCardValue() > card2Rank.getRankCardValue();
+  }
+
+  private Card getHigherCardFromList(Card existingCard, List<Card> cards) {
+    return cards
+      .stream()
+      .filter(playerCard -> {
+        return (
+          isSameSuit(existingCard, playerCard) &&
+          isHigherRank(playerCard, existingCard)
+        );
+      })
+      .findAny()
+      .orElse(null);
+  }
+
+  private Card getTrumpCard(List<Card> cards) {
+    return cards
+      .stream()
+      .filter(playerCard -> {
+        Suit playerCardSuit = (Suit) playerCard.getSuit();
+        return playerCardSuit.getSuitShortHand().equals(trumpSuit);
+      })
+      .findAny()
+      .orElse(null);
+  }
+
+  private boolean checkValidTrick(
+    Card playingCard,
+    List<Card> playerCards,
+    List<Card> existingCards
+  ) {
+    if (existingCards.isEmpty()) {
+      return true;
     }
 
-    /**
-     * Bid Section
-     */
+    Suit playingSuit = (Suit) playingCard.getSuit();
+    Rank playingRank = (Rank) playingCard.getRank();
+    Card existingCard = existingCards.get(0);
+    Suit existingSuit = (Suit) existingCard.getSuit();
+    Rank existingRank = (Rank) existingCard.getRank();
 
-    private void initBids() {
-        addActor(bidSelectionActor, bidSelectionLocation);
-        addActor(bidConfirmActor, bidConfirmLocation);
-        addActor(bidPassActor, bidPassLocation);
-
-        addActor(playerBidActor, playerBidLocation);
-        addActor(currentBidActor, currentBidLocation);
-        addActor(newBidActor, newBidLocation);
-
-        setActorOnTop(bidSelectionActor);
-        setActorOnTop(bidConfirmActor);
-        setActorOnTop(bidPassActor);
-
-        bidSelectionActor.setActEnabled(false);
-        bidConfirmActor.setActEnabled(false);
-        bidPassActor.setActEnabled(false);
-
-        hasComputerPassed = false;
-
-        System.out.println("init bids");
-        bidSelectionActor.addButtonListener(new GGButtonListener() {
-            @Override
-            public void buttonPressed(GGButton ggButton) {
-                hasHumanBid = false;
-
-                if (humanBid >= MAX_SINGLE_BID) {
-                    bidSelectionActor.setActEnabled(false);
-                    setStatus("Maximum amount of a single bid reached");
-                } else {
-                    humanBid += BID_SELECTION_VALUE;
-                }
-                updateBidText(HUMAN_PLAYER_INDEX, humanBid + currentBid);
-            }
-
-            @Override
-            public void buttonReleased(GGButton ggButton) {
-            }
-
-            @Override
-            public void buttonClicked(GGButton ggButton) {
-            }
-        });
-
-        bidConfirmActor.addButtonListener(new GGButtonListener() {
-            @Override
-            public void buttonPressed(GGButton ggButton) {
-                currentBid = currentBid + humanBid;
-                hasHumanBid = true;
-                humanBid = 0;
-                updateBidText(HUMAN_PLAYER_INDEX, currentBid);
-                setStatus("");
-            }
-
-            @Override
-            public void buttonReleased(GGButton ggButton) {
-            }
-
-            @Override
-            public void buttonClicked(GGButton ggButton) {
-            }
-        });
-
-        bidPassActor.addButtonListener(new GGButtonListener() {
-            @Override
-            public void buttonPressed(GGButton ggButton) {
-                updateBidText(HUMAN_PLAYER_INDEX, 0);
-                humanBid = 0;
-                hasHumanPassed = true;
-                setStatus("");
-            }
-
-            @Override
-            public void buttonReleased(GGButton ggButton) {
-            }
-
-            @Override
-            public void buttonClicked(GGButton ggButton) {
-            }
-        });
+    if (
+      playingSuit.getSuitShortHand().equals(existingSuit.getSuitShortHand()) &&
+      playingRank.getRankCardValue() > existingRank.getRankCardValue()
+    ) {
+      return true;
     }
 
-    private void removeBids() {
-        removeActor(bidSelectionActor);
-        removeActor(bidConfirmActor);
-        removeActor(bidPassActor);
-
-        removeActor(newBidActor);
+    Card higherCard = getHigherCardFromList(existingCard, playerCards);
+    if (higherCard != null) {
+      return false;
     }
 
-    private void removeBidText() {
-        removeActor(currentBidActor);
-        removeActor(newBidActor);
-        removeActor(playerBidActor);
+    boolean isExistingTrump = existingSuit.getSuitShortHand().equals(trumpSuit);
+    boolean isPlayingTrump = playingSuit.getSuitShortHand().equals(trumpSuit);
+
+    if (isExistingTrump && isPlayingTrump) {
+      return true;
     }
 
-    private void updateBidText(int playerIndex, int newBid) {
-        String playerBidString = "";
-        switch (playerIndex) {
-            case -1:
-                playerBidString = "Bid";
-                break;
-            case 0:
-                playerBidString = "Computer Bid";
-                break;
-            case 1:
-                playerBidString = "Human Bid";
-                break;
-        }
-
-        removeBidText();
-        currentBidActor = new TextActor("Current Bid: " + currentBid, Color.WHITE, bgColor, smallFont);
-        addActor(currentBidActor, currentBidLocation);
-
-        String newBidString = newBid == 0 ? "" : String.valueOf(newBid);
-        newBidActor = new TextActor("New Bid: " + newBidString, Color.WHITE, bgColor, smallFont);
-        addActor(newBidActor, newBidLocation);
-
-        playerBidActor = new TextActor(playerBidString, Color.WHITE, bgColor, smallFont);
-        addActor(playerBidActor, playerBidLocation);
-
-        delay(delayTime);
+    if (isPlayingTrump) {
+      return true;
     }
 
-    private void displayBidButtons(boolean isShown) {
-        bidSelectionActor.setActEnabled(isShown);
-        bidConfirmActor.setActEnabled(isShown);
-        bidPassActor.setActEnabled(isShown);
+    Card trumpCard = getTrumpCard(playerCards);
+    if (trumpCard != null) {
+      return false;
+    }
+    return true;
+  }
+
+  private int checkWinner(int playerIndex) {
+    assert playingArea.getCardList().size() == 2;
+    int previousPlayerIndex = Math.abs(playerIndex - 1) % 2;
+    Card card1 = playingArea.getCardList().get(0);
+    Card card2 = playingArea.getCardList().get(1);
+
+    boolean isHigherRankSameSuit =
+      isSameSuit(card1, card2) && isHigherRank(card2, card1);
+    if (isHigherRankSameSuit) {
+      return playerIndex;
     }
 
+    Suit card1Suit = (Suit) card1.getSuit();
+    if (card1Suit.getSuitShortHand().equals(trumpSuit)) {
+      return previousPlayerIndex;
+    }
 
-    private void askForBidForPlayerIndex(int playerIndex) {
-        if (playerIndex == COMPUTER_PLAYER_INDEX) {
-            if (ifSmartBids) {
-                Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                int bidVal = computerBiddingStrat.getBid(hand, currentBid, meldFactory, meldsAdditional);
-                int oldBid = currentBid;
-                currentBid = bidVal;
+    Suit card2Suit = (Suit) card2.getSuit();
+    if (card2Suit.getSuitShortHand().equals(trumpSuit)) {
+      return playerIndex;
+    }
 
-                updateBidText(playerIndex, currentBid);
-                delay(thinkingTime);
+    return previousPlayerIndex;
+  }
 
-                if (oldBid-currentBid == 0) {
-                    hasComputerPassed = true;
-                    hasHumanBid = false;
-                    return;
-                }
+  private void transferCardsToWinner(int trickWinPlayerIndex) {
+    for (Card card : playingArea.getCardList()) {
+      trickWinningHands[trickWinPlayerIndex].insert(card, true);
+    }
+    playingArea.removeAll(true);
+    RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
+    delay(delayTime);
 
-                updateBidText(playerIndex, 0);
-                hasHumanBid = false;
-            } else {
-                Hand hand = hands[HUMAN_PLAYER_INDEX];
-                int bidValue = computerBiddingStrat.getBid(hand, currentBid, meldFactory, meldsAdditional);
+    for (int i = 0; i < nbPlayers; i++) {
+      trickHandLayouts[i] = new RowLayout(trickHandLocations[i], handWidth);
+      trickHandLayouts[i].setRotationAngle(90);
+      trickWinningHands[i].setView(this, trickHandLayouts[i]);
+      trickWinningHands[i].draw();
+    }
 
-                updateBidText(playerIndex, currentBid + bidValue);
+    delay(delayTime);
+  }
 
-                delay(thinkingTime);
-                if (bidValue == 0) {
-                    hasComputerPassed = true;
-                    hasHumanBid = false;
-                    return;
-                }
-
-                currentBid += bidValue;
-                updateBidText(playerIndex, 0);
-                hasHumanBid = false;
-            }
-
+  private void updateTrickScore() {
+    for (int i = 0; i < nbPlayers; i++) {
+      List<Card> cards = trickWinningHands[i].getCardList();
+      int score = 0;
+      for (Card card : cards) {
+        Rank rank = (Rank) card.getRank();
+        Suit suit = (Suit) card.getSuit();
+        boolean isNineCard =
+          rank.getRankCardValue() == Rank.NINE.getRankCardValue();
+        boolean isTrumpCard = suit.getSuitShortHand().equals(trumpSuit);
+        if (isNineCard && isTrumpCard) {
+          score += Rank.NINE_TRUMP;
         } else {
-            displayBidButtons(true);
-            updateBidText(playerIndex, 0);
-            if (isAuto && humanAutoBids != null && humanAutoBidIndex < humanAutoBids.size()) {
-                humanBid = humanAutoBids.get(humanAutoBidIndex);
-                currentBid = currentBid + humanBid;
-                humanAutoBidIndex++;
-                if (humanBid == 0) {
-                    hasHumanPassed = true;
-                }
-                updateBidText(HUMAN_PLAYER_INDEX, currentBid);
-            } else {
-                while (!hasHumanBid && !hasHumanPassed) delay(delayTime);
-            }
-            hasHumanBid = true;
+          score += rank.getScoreValue();
         }
+      }
+
+      scores[i] += score;
+      if (i == bidWinPlayerIndex) {
+        if (scores[i] < currentBid) {
+          scores[i] = 0;
+        }
+      }
+    }
+  }
+
+  private void playGame() {
+    askForBid();
+    askForTrumpCard();
+
+    if (!isAuto) {
+      computerTrickingStrategy = new SmartTrickingStrategy(
+        hands[COMPUTER_PLAYER_INDEX],
+        trumpSuit
+      );
     }
 
-    private void askForBid() {
-        initBids();
-        displayBidButtons(false);
-        String bidOrder = properties.getProperty("players.bid_first", "random");
-        String player0Bids = properties.getProperty("players.0.bids", "");
-        String player1Bids = properties.getProperty("players.1.bids", "");
-        meldsAdditional = Boolean.parseBoolean(properties.getProperty("melds.additional", "false"));
-        ifSmartBids = Boolean.parseBoolean(properties.getProperty("players.0.smartbids", "false"));
+    meldFactory.resetFactory();
+    meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
+    meldChecker = new MeldChecker(meldFactory);
 
-        if (player0Bids != null) {
-            if (!player0Bids.isEmpty()) {
-                List<String> bidStrings = Arrays.asList(player0Bids.split(","));
-                computerAutoBids.addAll(bidStrings.stream().map(Integer::parseInt).toList());
-            }
+    if (!isAuto) {
+      if (ifSmartBids) {
+        computerTrickingStrategy = new SmartTrickingStrategy(
+          hands[COMPUTER_PLAYER_INDEX],
+          trumpSuit
+        );
+      } else {
+        computerTrickingStrategy = new RandomTrickingStrategy(
+          hands[COMPUTER_PLAYER_INDEX],
+          trumpSuit
+        );
+      }
+    }
+
+    for (int i = 0; i < nbPlayers; i++) {
+      scores[i] = meldChecker.calculateMeldingScore(hands[i].getCardList());
+      updateScore(i);
+      delay(delayTime);
+    }
+    addTrumpInfoToLog();
+
+    int nextPlayer = bidWinPlayerIndex;
+    int dealerPlayer = bidWinPlayerIndex == 1 ? 0 : 1;
+
+    if (cutThroatMode) {
+      if (isAuto) {
+        // Simulating distribution of cards
+        simulateExtraCardDistribution();
+
+        // Now, simulating the discarding process
+        for (int i = 0; i < nbPlayers; i++) {
+          int nbCardsPerPlayer = 12;
+          if (i == HUMAN_PLAYER_INDEX) {
+            replaceHand(hands[i], i);
+          } else {
+            // Loading the computer's discard strategy
+            Hand hand = hands[COMPUTER_PLAYER_INDEX];
+            CutThroatSetup computerSetup = new CutThroatSetup(
+              hands[i],
+              hand.getCardList(),
+              trumpSuit,
+              nbCardsPerPlayer,
+              new FewestSuitDiscardStrategy()
+            );
+            computerSetup.playOut();
+          }
+        }
+      }
+
+      if (!isAuto) {
+        // Drawing top two cards from the deck
+        for (int i = 0; i < 2; i++) {
+          drawnCard = pack.getFirst();
+          pack.removeFirst(false);
+          playingArea.insert(drawnCard, true);
         }
 
-        if (player1Bids != null) {
-            if (!player1Bids.isEmpty()) {
-                List<String> bidStrings = Arrays.asList(player1Bids.split(","));
-                humanAutoBids.addAll(bidStrings.stream().map(Integer::parseInt).toList());
-            }
-        }
+        playingArea.setView(
+          this,
+          new RowLayout(
+            playingLocation,
+            (playingArea.getNumberOfCards() + 2) * trickWidth
+          )
+        );
+        playingArea.draw();
 
-        if (ifSmartBids){
-            computerBiddingStrat = new SmartBiddingStrategy();
+        // Winner can now choose a card to take
+        if (HUMAN_PLAYER_INDEX == nextPlayer) {
+          playingArea.setTouchEnabled(true);
+          setStatus(
+            "Player " +
+              nextPlayer +
+              " is playing. Please double click on a card to keep"
+          );
+          selected = null;
+          while (selected == null) delay(delayTime);
         } else {
-            computerBiddingStrat =new NaiveBiddingStrategy(computerAutoBids, isAuto);
+          // Computer strategy (pick a random card)
+          CardSelectionStrategy selectionStrategy =
+            new RandomSelectionStrategy();
+          setStatusText("Player " + nextPlayer + " thinking...");
+
+          selected = selectionStrategy.chooseCard(
+            playingArea.getCardList(),
+            trumpSuit
+          );
         }
 
-        boolean isContinueBidding = true;
-        updateBidText(-1, 0);
-        Random rand = new Random(1);
-        int playerIndex = switch (bidOrder) {
-            case RANDOM_BID -> rand.nextInt(nbPlayers);
-            case COMPUTER_BID -> COMPUTER_PLAYER_INDEX;
-            case HUMAN_BID -> HUMAN_PLAYER_INDEX;
-            default -> COMPUTER_PLAYER_INDEX;
-        };
+        selected.transfer(hands[nextPlayer], true);
+        playingArea.remove(selected, false);
+        Card remainingCard = playingArea.getCardList().get(0);
+        remainingCard.transfer(hands[dealerPlayer], true);
+        playingArea.removeAll(false);
+        playingArea.setTouchEnabled(false);
 
-        do {
-            for (int i = 0; i < nbPlayers; i++) {
-                askForBidForPlayerIndex(playerIndex);
-                playerIndex = (playerIndex + 1) % nbPlayers;
-                isContinueBidding = !hasHumanPassed && !hasComputerPassed;
-                if (!isContinueBidding) {
-                    bidWinPlayerIndex = playerIndex;
-                    break;
-                }
+        // Distribute the rest of stockpile cards
+        addStockpileCards(hands, nbPlayers, nbEndCards);
+
+        // Now, players should choose which 12 cards to keep/discard
+        for (int i = 0; i < nbPlayers; i++) {
+          int nbCardsPerPlayer = 12;
+          int cardsToDiscard = hands[i].getNumberOfCards() - nbCardsPerPlayer;
+
+          if (i == HUMAN_PLAYER_INDEX) {
+            while (cardsToDiscard > 0) {
+              hands[HUMAN_PLAYER_INDEX].setTouchEnabled(true);
+              setStatus(
+                "Player " +
+                  i +
+                  " is playing. Please discard " +
+                  cardsToDiscard +
+                  " more cards"
+              );
+              selected = null;
+              while (selected == null) delay(delayTime);
+              selected.removeFromHand(true);
+              cardsToDiscard -= 1;
             }
-        } while (isContinueBidding);
-
-        removeBids();
-        updateBidResult();
-        addBidInfoToLog();
+          } else {
+            // Loading computer discard strategy
+            Hand hand = hands[COMPUTER_PLAYER_INDEX];
+            CutThroatSetup computerSetup = new CutThroatSetup(
+              hands[i],
+              hand.getCardList(),
+              trumpSuit,
+              nbCardsPerPlayer,
+              new FewestSuitDiscardStrategy()
+            );
+            computerSetup.playOut();
+          }
+        }
+      }
     }
 
-    private void updateTrumpActor() {
-        String trumpImage = trumpImages.get(trumpSuit);
-        trumpActor = new Actor(trumpImage);
-        addActor(trumpActor, trumpLocation);
-    }
-
-    private void askForTrumpCard() {
+    // Cutthroat stage now over, move on to the next stage
+    int numberOfCards = hands[COMPUTER_PLAYER_INDEX].getNumberOfCards();
+    addPlayerCardsToLog();
+    for (int i = 0; i < numberOfCards; i++) {
+      addRoundInfoToLog(i);
+      for (int j = 0; j < nbPlayers; j++) {
         if (isAuto) {
-            trumpSuit = properties.getProperty("players.trump", "C");
-            updateTrumpActor();
-            return;
-        }
+          int nextPlayerAutoIndex = autoIndexHands[nextPlayer];
+          List<String> nextPlayerMovement = playerAutoMovements.get(nextPlayer);
+          String nextMovement = "";
 
-        addActor(trumpInstructionActor, trumpInstructionLocation);
-        if (bidWinPlayerIndex == COMPUTER_PLAYER_INDEX) {
-            if (ifSmartBids){
-                //pick majority suit as trump suit
-                Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                List<Card> computerCardHand = hand.getCardList();
+          if (
+            nextPlayerMovement.size() > nextPlayerAutoIndex &&
+            !nextPlayerMovement.equals("")
+          ) {
+            nextMovement = nextPlayerMovement.get(nextPlayerAutoIndex);
+            nextPlayerAutoIndex++;
 
-                int maxNumCardPerSuit = 0;
-                String majoritySuit = ((Suit) computerCardHand.get(0).getSuit()).getSuitShortHand();
-                HashMap<String, List<Card>> cardsBySuit = new HashMap<>();
+            autoIndexHands[nextPlayer] = nextPlayerAutoIndex;
+            Hand nextHand = hands[nextPlayer];
 
-                for (Card card : computerCardHand) {
-                    String suit = ((Suit) card.getSuit()).getSuitShortHand();
-                    cardsBySuit.putIfAbsent(suit, new ArrayList<>());
-                    cardsBySuit.get(suit).add(card);
-                }
-
-                for (String suit : cardsBySuit.keySet()) {
-                    if (cardsBySuit.get(suit).size() > maxNumCardPerSuit) {
-                        maxNumCardPerSuit = cardsBySuit.get(suit).size();
-                        majoritySuit = suit;
-                    }
-                }
-
-                trumpSuit = majoritySuit;
+            // Apply movement for player
+            selected = applyAutoMovement(nextHand, nextMovement);
+            delay(delayTime);
+            if (selected != null) {
+              selected.removeFromHand(true);
             } else {
-                Suit selectedTrumpSuit = Arrays.stream(Suit.values()).findAny().get();
-                trumpSuit = selectedTrumpSuit.getSuitShortHand();
+              selected = getRandomCardForHand(hands[nextPlayer]);
+              selected.removeFromHand(true);
             }
-
-        } else {
-            addActor(clubTrumpActor, clubTrumpLocation);
-            addActor(spadeTrumpActor, spadeTrumpLocation);
-            addActor(heartTrumpActor, heartTrumpLocation);
-            addActor(diamondTrumpActor, diamondTrumpLocation);
-
-            GGButtonListener buttonListener = new GGButtonListener() {
-                @Override
-                public void buttonPressed(GGButton ggButton) {
-                    if (ggButton.equals(clubTrumpActor)) {
-                        trumpSuit = Suit.CLUBS.getSuitShortHand();
-                    } else if (ggButton.equals(spadeTrumpActor)) {
-                        trumpSuit = Suit.SPADES.getSuitShortHand();
-                    } else if (ggButton.equals(heartTrumpActor)) {
-                        trumpSuit = Suit.HEARTS.getSuitShortHand();
-                    } else if (ggButton.equals(diamondTrumpActor)) {
-                        trumpSuit = Suit.DIAMONDS.getSuitShortHand();
-                    }
-                }
-
-                @Override
-                public void buttonReleased(GGButton ggButton) {
-                }
-
-                @Override
-                public void buttonClicked(GGButton ggButton) {
-                }
-            };
-
-            clubTrumpActor.addButtonListener(buttonListener);
-            spadeTrumpActor.addButtonListener(buttonListener);
-            heartTrumpActor.addButtonListener(buttonListener);
-            diamondTrumpActor.addButtonListener(buttonListener);
-
-            while (trumpSuit == null) delay(delayTime);
+          } else {
+            selected = getRandomCardForHand(hands[nextPlayer]);
+            selected.removeFromHand(true);
+          }
         }
-        removeActor(clubTrumpActor);
-        removeActor(spadeTrumpActor);
-        removeActor(heartTrumpActor);
-        removeActor(diamondTrumpActor);
-        updateTrumpActor();
-    }
-
-    private void updateBidResult() {
-        removeActor(playerBidActor);
-        removeActor(currentBidActor);
-
-        currentBidActor = new TextActor("Current Bid: " + currentBid, Color.WHITE, bgColor, smallFont);
-        addActor(currentBidActor, currentBidLocation);
-
-        String playerBidString = bidWinPlayerIndex == COMPUTER_PLAYER_INDEX ? "Computer Win" : "Human Win";
-        playerBidActor = new TextActor(playerBidString, Color.WHITE, bgColor, smallFont);
-        addActor(playerBidActor, playerBidLocation);
-    }
-
-    /**
-     * Logging Logic
-     * @param player
-     * @param card
-     */
-
-    private void addCardPlayedToLog(int player, Card card) {
-        logResult.append("P" + player + "-");
-
-        Rank cardRank = (Rank) card.getRank();
-        Suit cardSuit = (Suit) card.getSuit();
-        logResult.append(cardRank.getCardLog() + cardSuit.getSuitShortHand());
-
-        logResult.append(",");
-    }
-
-    private void addBidInfoToLog() {
-        logResult.append("Bid:" + bidWinPlayerIndex + "-" + currentBid + "\n");
-    }
-
-    private void addTrumpInfoToLog() {
-        logResult.append("Trump: " + trumpSuit + "\n");
-        logResult.append("Melding Scores: " + scores[0] + "-" + scores[1] + "\n");
-    }
-
-    private void addRoundInfoToLog(int roundNumber) {
-        logResult.append("\n");
-        logResult.append("Round" + roundNumber + ":");
-    }
-
-    private void addPlayerCardsToLog() {
-        logResult.append("Initial Cards:");
-        for (int i = 0; i < nbPlayers; i++) {
-            logResult.append("P" + i + "-");
-            logResult.append(convertCardListoString(hands[i]));
-        }
-    }
-
-    private String convertCardListoString(Hand hand) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(hand.getCardList().stream().map(card -> {
-            Rank rank = (Rank) card.getRank();
-            Suit suit = (Suit) card.getSuit();
-            return rank.getCardLog() + suit.getSuitShortHand();
-        }).collect(Collectors.joining(",")));
-        sb.append("-");
-        return sb.toString();
-    }
-
-    private void addEndOfGameToLog(List<Integer> winners) {
-        logResult.append("\n");
-        logResult.append("Trick Winning: ");
-        for (int i = 0; i < nbPlayers; i++) {
-            logResult.append("P" + i + ":");
-            logResult.append(convertCardListoString(trickWinningHands[i]));
-        }
-        logResult.append("\n");
-        logResult.append("Final Score: ");
-        for (int i = 0; i < scores.length; i++) {
-            logResult.append(scores[i] + ",");
-        }
-        logResult.append("\n");
-        logResult.append("Winners: " + String.join(", ", winners.stream().map(String::valueOf).collect(Collectors.toList())));
-    }
-
-    /**
-     * Check Trick Taking logic
-     * @param card1
-     * @param card2
-     * @return
-     */
-
-    private boolean isSameSuit(Card card1, Card card2) {
-        Suit card1Suit = (Suit) card1.getSuit();
-        Suit card2Suit = (Suit) card2.getSuit();
-        return card1Suit.getSuitShortHand().equals(card2Suit.getSuitShortHand());
-    }
-
-    private boolean isHigherRank(Card card1, Card card2) {
-        Rank card2Rank = (Rank) card2.getRank();
-        Rank card1Rank = (Rank) card1.getRank();
-        return card1Rank.getRankCardValue() > card2Rank.getRankCardValue();
-    }
-
-    private Card getHigherCardFromList(Card existingCard, List<Card> cards) {
-        return cards.stream().filter(playerCard -> {
-            return isSameSuit(existingCard, playerCard) && isHigherRank(playerCard, existingCard);
-        }).findAny().orElse(null);
-    }
-
-    private Card getTrumpCard(List<Card> cards) {
-        return cards.stream().filter(playerCard -> {
-            Suit playerCardSuit = (Suit) playerCard.getSuit();
-            return playerCardSuit.getSuitShortHand().equals(trumpSuit);
-        }).findAny().orElse(null);
-    }
-
-    private boolean checkValidTrick(Card playingCard, List<Card> playerCards, List<Card> existingCards) {
-        if (existingCards.isEmpty()) {
-            return true;
-        }
-
-        Suit playingSuit = (Suit) playingCard.getSuit();
-        Rank playingRank = (Rank) playingCard.getRank();
-        Card existingCard = existingCards.get(0);
-        Suit existingSuit = (Suit) existingCard.getSuit();
-        Rank existingRank = (Rank) existingCard.getRank();
-
-        if (playingSuit.getSuitShortHand().equals(existingSuit.getSuitShortHand()) && playingRank.getRankCardValue() > existingRank.getRankCardValue()) {
-            return true;
-        }
-
-        Card higherCard = getHigherCardFromList(existingCard, playerCards);
-        if (higherCard != null) {
-            return false;
-        }
-
-        boolean isExistingTrump = existingSuit.getSuitShortHand().equals(trumpSuit);
-        boolean isPlayingTrump = playingSuit.getSuitShortHand().equals(trumpSuit);
-
-        if (isExistingTrump && isPlayingTrump) {
-            return false;
-        }
-
-        if (isPlayingTrump) {
-            return true;
-        }
-
-        Card trumpCard = getTrumpCard(playerCards);
-        if (trumpCard != null) {
-            return false;
-        }
-        return true;
-    }
-
-    private int checkWinner(int playerIndex) {
-        assert (playingArea.getCardList().size() == 2);
-        int previousPlayerIndex = Math.abs(playerIndex - 1) % 2;
-        Card card1 = playingArea.getCardList().get(0);
-        Card card2 = playingArea.getCardList().get(1);
-
-        boolean isHigherRankSameSuit = isSameSuit(card1, card2) && isHigherRank(card2, card1);
-        if (isHigherRankSameSuit) {
-            return playerIndex;
-        }
-
-        Suit card1Suit = (Suit) card1.getSuit();
-        if (card1Suit.getSuitShortHand().equals(trumpSuit)) {
-            return previousPlayerIndex;
-        }
-
-        Suit card2Suit = (Suit) card2.getSuit();
-        if (card2Suit.getSuitShortHand().equals(trumpSuit)) {
-            return playerIndex;
-        }
-
-        return previousPlayerIndex;
-    }
-
-    private void transferCardsToWinner(int trickWinPlayerIndex) {
-        for (Card card : playingArea.getCardList()) {
-            trickWinningHands[trickWinPlayerIndex].insert(card, true);
-        }
-        playingArea.removeAll(true);
-        RowLayout[] trickHandLayouts = new RowLayout[nbPlayers];
-        delay(delayTime);
-
-
-        for (int i = 0; i < nbPlayers; i++) {
-            trickHandLayouts[i] = new RowLayout(trickHandLocations[i], handWidth);
-            trickHandLayouts[i].setRotationAngle(90);
-            trickWinningHands[i].setView(this, trickHandLayouts[i]);
-            trickWinningHands[i].draw();
-        }
-
-
-        delay(delayTime);
-    }
-
-
-    private void updateTrickScore() {
-        for (int i = 0; i < nbPlayers; i++) {
-            List<Card> cards = trickWinningHands[i].getCardList();
-            int score = 0;
-            for (Card card : cards) {
-                Rank rank = (Rank) card.getRank();
-                Suit suit = (Suit) card.getSuit();
-                boolean isNineCard = rank.getRankCardValue() == Rank.NINE.getRankCardValue();
-                boolean isTrumpCard = suit.getSuitShortHand().equals(trumpSuit);
-                if (isNineCard && isTrumpCard) {
-                    score += Rank.NINE_TRUMP;
-                } else {
-                    score += rank.getScoreValue();
-                }
-            }
-
-            scores[i] += score;
-            if (i == bidWinPlayerIndex) {
-                if (scores[i] < currentBid) {
-                    scores[i] = 0;
-                }
-            }
-        }
-    }
-
-    private void playGame() {
-        askForBid();
-        askForTrumpCard();
 
         if (!isAuto) {
-            computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
+          if (HUMAN_PLAYER_INDEX == nextPlayer) {
+            hands[HUMAN_PLAYER_INDEX].setTouchEnabled(true);
+
+            setStatus(
+              "Player " +
+                nextPlayer +
+                " is playing. Please double click on a card to discard"
+            );
+            selected = null;
+            while (null == selected) delay(delayTime);
+            selected.removeFromHand(true);
+            computerTrickingStrategy.setLastPlayedCard(selected);
+          } else {
+            setStatusText("Player " + nextPlayer + " thinking...");
+            selected = computerTrickingStrategy.getOptimalCard();
+            selected.removeFromHand(true);
+          }
         }
 
-        meldFactory.resetFactory();
-        meldFactory.produceAllMelds(trumpSuit, meldsAdditional);
-        meldChecker = new MeldChecker(meldFactory);
+        addCardPlayedToLog(nextPlayer, selected);
+        playingArea.insert(selected, true);
 
-        if (!isAuto){
-            if (ifSmartBids) {
-                computerTrickingStrategy = new SmartTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
-            } else {
-                computerTrickingStrategy = new RandomTrickingStrategy(hands[COMPUTER_PLAYER_INDEX], trumpSuit);
-            }
-        }
+        playingArea.setView(
+          this,
+          new RowLayout(
+            playingLocation,
+            (playingArea.getNumberOfCards() + 2) * trickWidth
+          )
+        );
+        playingArea.draw();
 
-        for (int i = 0; i < nbPlayers; i++) {
-            scores[i] = meldChecker.calculateMeldingScore(hands[i].getCardList());
-            updateScore(i);
-            delay(delayTime);
-        }
-        addTrumpInfoToLog();
-
-        int nextPlayer = bidWinPlayerIndex;
-        int dealerPlayer = (bidWinPlayerIndex == 1) ? 0 : 1;
-
-        if (cutThroatMode) {
-            if (isAuto) {
-                // Simulating distribution of cards
-                simulateExtraCardDistribution();
-
-                // Now, simulating the discarding process
-                for (int i = 0; i < nbPlayers; i++) {
-                    int nbCardsPerPlayer = 12;
-                    if (i == HUMAN_PLAYER_INDEX) {
-                        replaceHand(hands[i], i);
-
-                    } else {
-                        // Loading the computer's discard strategy
-                        Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                        CutThroatSetup computerSetup = new CutThroatSetup(hands[i], hand.getCardList(), trumpSuit, nbCardsPerPlayer, new FewestSuitDiscardStrategy());
-                        computerSetup.playOut();
-                    }
-                }
-            }
-
-            if (!isAuto) {
-                // Drawing top two cards from the deck
-                for (int i = 0; i < 2; i++) {
-                    drawnCard = pack.getFirst();
-                    pack.removeFirst(false);
-                    playingArea.insert(drawnCard, true);
-                }
-
-                playingArea.setView(this, new RowLayout(playingLocation, (playingArea.getNumberOfCards() + 2) * trickWidth));
-                playingArea.draw();
-
-                // Winner can now choose a card to take
-                if (HUMAN_PLAYER_INDEX == nextPlayer) {
-                    playingArea.setTouchEnabled(true);
-                    setStatus("Player " + nextPlayer + " is playing. Please double click on a card to keep");
-                    selected = null;
-                    while (selected == null) delay(delayTime);
-
-                } else {
-                    // Computer strategy (pick a random card)
-                    CardSelectionStrategy selectionStrategy = new RandomSelectionStrategy();
-                    setStatusText("Player " + nextPlayer + " thinking...");
-
-                    selected = selectionStrategy.chooseCard(playingArea.getCardList(), trumpSuit);
-                    selected.transfer(hands[nextPlayer], true);
-                }
-
-                selected.transfer(hands[nextPlayer], true);
-                playingArea.remove(selected, false);
-                Card remainingCard = playingArea.getCardList().get(0);
-                remainingCard.transfer(hands[dealerPlayer], true);
-                playingArea.removeAll(false);
-                playingArea.setTouchEnabled(false);
-
-                // Distribute the rest of stockpile cards
-                addStockpileCards(hands, nbPlayers, nbEndCards);
-
-                // Now, players should choose which 12 cards to keep/discard
-                for (int i = 0; i < nbPlayers; i++) {
-                    int nbCardsPerPlayer = 12;
-                    int cardsToDiscard = hands[i].getNumberOfCards() - nbCardsPerPlayer;
-
-                    if (i == HUMAN_PLAYER_INDEX) {
-                        while (cardsToDiscard > 0) {
-                            hands[HUMAN_PLAYER_INDEX].setTouchEnabled(true);
-                            setStatus("Player " + i + " is playing. Please discard " + cardsToDiscard + " more cards");
-                            selected = null;
-                            while (selected == null) delay(delayTime);
-                            selected.removeFromHand(true);
-                            cardsToDiscard -= 1;
-                        }
-                    } else {
-                        // Loading computer discard strategy
-                        Hand hand = hands[COMPUTER_PLAYER_INDEX];
-                        CutThroatSetup computerSetup = new CutThroatSetup(hands[i], hand.getCardList(), trumpSuit, nbCardsPerPlayer, new FewestSuitDiscardStrategy());
-                        computerSetup.playOut();
-                    }
-                }
-            }
-        }
-
-        // Cutthroat stage now over, move on to the next stage
-        int numberOfCards = hands[COMPUTER_PLAYER_INDEX].getNumberOfCards();
-        addPlayerCardsToLog();
-        for (int i = 0; i < numberOfCards; i++) {
-            addRoundInfoToLog(i);
-            for (int j = 0; j < nbPlayers; j++) {
-                if (isAuto) {
-                    int nextPlayerAutoIndex = autoIndexHands[nextPlayer];
-                    List<String> nextPlayerMovement = playerAutoMovements.get(nextPlayer);
-                    String nextMovement = "";
-
-                    if (nextPlayerMovement.size() > nextPlayerAutoIndex && !nextPlayerMovement.equals("")) {
-                        nextMovement = nextPlayerMovement.get(nextPlayerAutoIndex);
-                        nextPlayerAutoIndex++;
-
-                        autoIndexHands[nextPlayer] = nextPlayerAutoIndex;
-                        Hand nextHand = hands[nextPlayer];
-
-                        // Apply movement for player
-                        selected = applyAutoMovement(nextHand, nextMovement);
-                        delay(delayTime);
-                        if (selected != null) {
-                            selected.removeFromHand(true);
-                        } else {
-                            selected = getRandomCardForHand(hands[nextPlayer]);
-                            selected.removeFromHand(true);
-                        }
-                    } else {
-                        selected = getRandomCardForHand(hands[nextPlayer]);
-                        selected.removeFromHand(true);
-                    }
-                }
-
-                if (!isAuto) {
-                    if (HUMAN_PLAYER_INDEX == nextPlayer) {
-                        hands[HUMAN_PLAYER_INDEX].setTouchEnabled(true);
-
-                        setStatus("Player " + nextPlayer + " is playing. Please double click on a card to discard");
-                        selected = null;
-                        while (null == selected) delay(delayTime);
-                        selected.removeFromHand(true);
-                        computerTrickingStrategy.setLastPlayedCard(selected);
-                    } else {
-                        setStatusText("Player " + nextPlayer + " thinking...");
-                        selected = computerTrickingStrategy.getOptimalCard();
-                        selected.removeFromHand(true);
-                    }
-                }
-
-                addCardPlayedToLog(nextPlayer, selected);
-                playingArea.insert(selected, true);
-
-                playingArea.setView(this, new RowLayout(playingLocation, (playingArea.getNumberOfCards() + 2) * trickWidth));
-                playingArea.draw();
-
-                if (playingArea.getCardList().size() == 2) {
-                    delay(delayTime);
-                    int trickWinPlayerIndex = checkWinner(nextPlayer);
-                    transferCardsToWinner(trickWinPlayerIndex);
-                    nextPlayer = trickWinPlayerIndex;
-                    if (!isAuto) {
-                        computerTrickingStrategy.setLastPlayedCard(null);
-                    }
-                } else {
-                    nextPlayer = (nextPlayer + 1) % nbPlayers;
-                    if (!isAuto) {
-                        computerTrickingStrategy.setLastPlayedCard(selected);
-                    }
-                }
-            }
-        }
-
-        updateTrickScore();
-    }
-
-    private void setupPlayerAutoMovements() {
-        String player0AutoMovement = properties.getProperty("players.0.cardsPlayed");
-        String player1AutoMovement = properties.getProperty("players.1.cardsPlayed");
-
-        String[] playerMovements = new String[]{"", ""};
-        if (player0AutoMovement != null) {
-            playerMovements[0] = player0AutoMovement;
-        }
-
-        if (player1AutoMovement != null) {
-            playerMovements[1] = player1AutoMovement;
-        }
-
-        for (int i = 0; i < playerMovements.length; i++) {
-            String movementString = playerMovements[i];
-            List<String> movements = Arrays.asList(movementString.split(","));
-            playerAutoMovements.add(movements);
-        }
-    }
-
-    public String runApp() {
-        setTitle("Pinochle  (V" + version + ") Constructed for UofM SWEN30006 with JGameGrid (www.aplu.ch)");
-        setStatusText("Initializing...");
-        initScores();
-        initScore();
-        setupPlayerAutoMovements();
-        initGame();
-        playGame();
-
-        for (int i = 0; i < nbPlayers; i++) updateScore(i);
-        int maxScore = 0;
-        for (int i = 0; i < nbPlayers; i++) if (scores[i] > maxScore) maxScore = scores[i];
-        List<Integer> winners = new ArrayList<Integer>();
-        for (int i = 0; i < nbPlayers; i++) if (scores[i] == maxScore) winners.add(i);
-        String winText;
-        if (winners.size() == 1) {
-            winText = "Game over. Winner is player: " +
-                    winners.iterator().next();
+        if (playingArea.getCardList().size() == 2) {
+          delay(delayTime);
+          int trickWinPlayerIndex = checkWinner(nextPlayer);
+          transferCardsToWinner(trickWinPlayerIndex);
+          nextPlayer = trickWinPlayerIndex;
+          if (!isAuto) {
+            computerTrickingStrategy.setLastPlayedCard(null);
+          }
         } else {
-            winText = "Game Over. Drawn winners are players: " +
-                    String.join(", ", winners.stream().map(String::valueOf).collect(Collectors.toList()));
+          nextPlayer = (nextPlayer + 1) % nbPlayers;
+          if (!isAuto) {
+            computerTrickingStrategy.setLastPlayedCard(selected);
+          }
         }
-        addActor(new Actor("sprites/gameover.gif"), textLocation);
-        setStatusText(winText);
-        refresh();
-        addEndOfGameToLog(winners);
-
-        return logResult.toString();
+      }
     }
 
-    public Pinochle(Properties properties) {
-        super(700, 700, 30);
-        this.properties = properties;
-        isAuto = Boolean.parseBoolean(properties.getProperty("isAuto"));
-        thinkingTime = Integer.parseInt(properties.getProperty("thinkingTime", "200"));
-        delayTime = Integer.parseInt(properties.getProperty("delayTime", "50"));
-        meldFactory = new MeldFactory();
-        cutThroatMode = Boolean.parseBoolean(properties.getProperty("mode.cutthroat"));
+    updateTrickScore();
+  }
+
+  private void setupPlayerAutoMovements() {
+    String player0AutoMovement = properties.getProperty(
+      "players.0.cardsPlayed"
+    );
+    String player1AutoMovement = properties.getProperty(
+      "players.1.cardsPlayed"
+    );
+
+    String[] playerMovements = new String[] { "", "" };
+    if (player0AutoMovement != null) {
+      playerMovements[0] = player0AutoMovement;
     }
 
+    if (player1AutoMovement != null) {
+      playerMovements[1] = player1AutoMovement;
+    }
+
+    for (int i = 0; i < playerMovements.length; i++) {
+      String movementString = playerMovements[i];
+      List<String> movements = Arrays.asList(movementString.split(","));
+      playerAutoMovements.add(movements);
+    }
+  }
+
+  public String runApp() {
+    setTitle(
+      "Pinochle  (V" +
+        version +
+        ") Constructed for UofM SWEN30006 with JGameGrid (www.aplu.ch)"
+    );
+    setStatusText("Initializing...");
+    initScores();
+    initScore();
+    setupPlayerAutoMovements();
+    initGame();
+    playGame();
+
+    for (int i = 0; i < nbPlayers; i++) updateScore(i);
+    int maxScore = 0;
+    for (int i = 0; i < nbPlayers; i++) if (scores[i] > maxScore) maxScore =
+      scores[i];
+    List<Integer> winners = new ArrayList<Integer>();
+    for (int i = 0; i < nbPlayers; i++) if (scores[i] == maxScore) winners.add(
+      i
+    );
+    String winText;
+    if (winners.size() == 1) {
+      winText = "Game over. Winner is player: " + winners.iterator().next();
+    } else {
+      winText =
+        "Game Over. Drawn winners are players: " +
+        String.join(
+          ", ",
+          winners.stream().map(String::valueOf).collect(Collectors.toList())
+        );
+    }
+    addActor(new Actor("sprites/gameover.gif"), textLocation);
+    setStatusText(winText);
+    refresh();
+    addEndOfGameToLog(winners);
+
+    return logResult.toString();
+  }
+
+  public Pinochle(Properties properties) {
+    super(700, 700, 30);
+    this.properties = properties;
+    isAuto = Boolean.parseBoolean(properties.getProperty("isAuto"));
+    thinkingTime = Integer.parseInt(
+      properties.getProperty("thinkingTime", "200")
+    );
+    delayTime = Integer.parseInt(properties.getProperty("delayTime", "50"));
+    meldFactory = new MeldFactory();
+    cutThroatMode = Boolean.parseBoolean(
+      properties.getProperty("mode.cutthroat")
+    );
+  }
 }
