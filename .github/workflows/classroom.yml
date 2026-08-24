@@ -1,7 +1,7 @@
 name: Autograding Tests
-'on':
-- push
-- repository_dispatch
+"on":
+  - push
+  - repository_dispatch
 permissions:
   checks: write
   actions: read
@@ -11,19 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     if: github.actor != 'github-classroom[bot]'
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    - name: Default Test Case
-      id: default-test-case
-      uses: classroom-resources/autograding-command-grader@v1
-      with:
-        test-name: Default Test Case
-        setup-command: ''
-        command: xvfb-run gradle test
-        timeout: 10
-    - name: Autograding Reporter
-      uses: classroom-resources/autograding-grading-reporter@v1
-      env:
-        DEFAULT-TEST-CASE_RESULTS: "${{steps.default-test-case.outputs.result}}"
-      with:
-        runners: default-test-case
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Java 18
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "18"
+      - name: Default Test Case
+        id: default-test-case
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: Default Test Case
+          setup-command: ""
+          command: xvfb-run bash gradlew test --no-daemon --console=plain
+          timeout: 10
+      - name: Autograding Reporter
+        uses: classroom-resources/autograding-grading-reporter@v1
+        env:
+          DEFAULT-TEST-CASE_RESULTS: "${{steps.default-test-case.outputs.result}}"
+        with:
+          runners: default-test-case
